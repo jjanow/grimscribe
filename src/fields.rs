@@ -6,8 +6,8 @@ use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
 use crate::record::{
-    FieldError, LAST_ATTRIBUTE, LAST_CLASS, LAST_CONDITION, LAST_CRAFT, LAST_SKILL, LAST_SPELL,
-    LAST_WORN, NAME_SIZE, RECORD_SIZE, Record, RecordMut,
+    FieldError, LAST_ATTRIBUTE, LAST_BODY_PART, LAST_CLASS, LAST_CONDITION, LAST_CRAFT,
+    LAST_RESISTANCE, LAST_SKILL, LAST_SPELL, LAST_WORN, NAME_SIZE, RECORD_SIZE, Record, RecordMut,
 };
 use crate::rules::GameData;
 
@@ -36,6 +36,7 @@ pub enum Group {
     Flags,
     Conditions,
     Attributes,
+    Resistances,
     Skills,
     Worn,
     Spells,
@@ -43,11 +44,12 @@ pub enum Group {
 }
 
 impl Group {
-    pub const ALL: [(Group, &'static str); 8] = [
+    pub const ALL: [(Group, &'static str); 9] = [
         (Group::General, "General"),
         (Group::Flags, "Flags and crafts"),
         (Group::Conditions, "Conditions"),
         (Group::Attributes, "Attributes"),
+        (Group::Resistances, "Resistances"),
         (Group::Skills, "Skills"),
         (Group::Worn, "Worn items"),
         (Group::Spells, "Known spells"),
@@ -78,6 +80,7 @@ impl Field {
             Group::Flags => return self.part.into(),
             Group::Conditions => names.condition_label(n),
             Group::Attributes => names.attribute_label(n),
+            Group::Resistances => names.resistance_label(n),
             Group::Skills if n == 0 => "Racial power".into(),
             Group::Skills => names.skill_label(n),
             Group::Worn => format!("Place {n}"),
@@ -178,6 +181,12 @@ fn list() -> Vec<Field> {
             "Weight carried, in tenths of a pound (worked out at loading)",
         ),
         (0x028, U16, "Age"),
+        (0x037, I8, "Armour from the race"),
+        (0x038, I8, "Armour from the class"),
+        (0x039, I8, "Armour from conditions"),
+        (0x03A, I8, "Armour from items (worked out at loading)"),
+        (0x03E, I8, "To-hit from conditions"),
+        (0x03F, I8, "To-hit from items (worked out at loading)"),
         (0x02A, U8, "Race"),
         (0x02B, U8, "Sex (2 = female)"),
         (0x02C, U8, "Class"),
@@ -185,12 +194,21 @@ fn list() -> Vec<Field> {
         (0x02E, U8, "Level"),
         (0x02F, U8, "Times raised"),
         (0x030, U8, "Days dead"),
+        (0x2D1, U16, "Natural weapon: item"),
+        (0x2D3, U8, "Natural weapon: charges"),
+        (0x2D4, U8, "Natural weapon: quantity"),
+        (0x2D5, U32, "Natural weapon: flags"),
         (0x3EC, U8, "Portrait"),
+        (0x3ED, U8, "Racial power (a spell number)"),
+        (0x3EF, U8, "Racial power: strength"),
         (0x3F7, U8, "NPC number (0 = created character)"),
         (0x3F8, I16, "Spells left to learn"),
+        (0x3FE, U16, "Starting age of the race"),
+        (0x400, U16, "Highest age of the race"),
         (0x402, U16, "Old age"),
         (0x404, U32, "Experience"),
         (0x408, U32, "Experience for the next level"),
+        (0x410, U32, "Library number (0 = none)"),
         (0x414, I16, "Attribute points left"),
         (0x418, I16, "Martial skill points left"),
         (0x41A, I16, "Physical skill points left"),
@@ -198,6 +216,14 @@ fn list() -> Vec<Field> {
     ] {
         add(Group::General, 0, offset, kind, name, true);
     }
+    add(
+        Group::General,
+        0,
+        0x3EE,
+        U8,
+        "Racial power: other number",
+        false,
+    );
 
     const CRAFTS: [&str; LAST_CRAFT + 1] = [
         "Craft 1", "Craft 2", "Craft 3", "Craft 4", "Craft 5", "Craft 6",
@@ -245,6 +271,14 @@ fn list() -> Vec<Field> {
         add(Group::Attributes, n, at + 3, I8, "from items", true);
     }
 
+    for n in 1..=LAST_RESISTANCE {
+        let at = 0x1C5 + 4 * n;
+        add(Group::Resistances, n, at, U8, "base", true);
+        add(Group::Resistances, n, at + 1, I8, "from items", true);
+        add(Group::Resistances, n, at + 2, I8, "from spells", true);
+        add(Group::Resistances, n, at + 3, U8, "percent", true);
+    }
+
     for n in 0..=LAST_SKILL {
         let at = 0x209 + 4 * n;
         add(Group::Skills, n, at, I8, "base", true);
@@ -262,8 +296,10 @@ fn list() -> Vec<Field> {
 
     for n in 0..=LAST_WORN {
         let at = 0x2D9 + 12 * n;
-        add(Group::Worn, n, at, U8, "extra byte 1", false);
-        add(Group::Worn, n, at + 1, U8, "extra byte 2", false);
+        // Only the first seven places are parts of the body.
+        let body = (1..=LAST_BODY_PART).contains(&n);
+        add(Group::Worn, n, at, U8, "chance to be hit there", body);
+        add(Group::Worn, n, at + 1, U8, "name of the body part", body);
         add(
             Group::Worn,
             n,
@@ -272,7 +308,7 @@ fn list() -> Vec<Field> {
             "armour (worked out at loading)",
             true,
         );
-        add(Group::Worn, n, at + 3, U8, "extra byte 4", false);
+        add(Group::Worn, n, at + 3, U8, "armour from the race", body);
         add(Group::Worn, n, at + 4, U16, "item", true);
         add(Group::Worn, n, at + 6, U8, "charges", true);
         add(Group::Worn, n, at + 7, U8, "quantity", true);

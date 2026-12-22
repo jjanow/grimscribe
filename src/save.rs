@@ -24,6 +24,11 @@ const LENGTH: usize = 0x56;
 const GAME: usize = 0x4063;
 const ITEMS: usize = GAME + 0x48F0;
 const GOLD: usize = GAME + 0xA389;
+/// One bit per kind of item.
+const KNOWN_ITEMS: usize = GAME + 0x8B62;
+const CRITICAL_ITEMS: usize = GAME + 0x8BE2;
+/// Item numbers have room for this many bits in both.
+const ITEM_KINDS: u16 = 1024;
 /// Where the fixed blocks end and the container list starts.
 const CONTAINERS: usize = 0x20EE5;
 
@@ -97,6 +102,8 @@ impl std::error::Error for Problem {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditError {
     ReadOnly(Problem),
+    /// The same for the Library.
+    ReadOnlyFile(String),
     /// No character or item slot with this number.
     NoSuchSlot,
     /// The finished bytes failed the check every save gets on opening. A bug, never the player's doing.
@@ -107,6 +114,9 @@ impl fmt::Display for EditError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ReadOnly(problem) => write!(f, "This save is open for reading only. {problem}"),
+            Self::ReadOnlyFile(problem) => {
+                write!(f, "This file is open for reading only. {problem}")
+            }
             Self::NoSuchSlot => write!(f, "The save has no such slot."),
             Self::SelfCheck(why) => write!(
                 f,
@@ -210,6 +220,25 @@ impl Save {
         let at = item_at(slot).ok_or(EditError::NoSuchSlot)?;
         put(&mut self.bytes, at, item.to_bytes());
         Ok(())
+    }
+
+    /// Whether the party knows this kind of item, so that it is called by its name and a spellbook of it can be read.
+    pub fn knows_item(&self, id: u16) -> bool {
+        id < ITEM_KINDS && self.bytes[KNOWN_ITEMS + usize::from(id / 8)] >> (id % 8) & 1 != 0
+    }
+
+    pub fn set_knows_item(&mut self, id: u16) -> Result<(), EditError> {
+        self.check_writable()?;
+        if id >= ITEM_KINDS {
+            return Err(EditError::NoSuchSlot);
+        }
+        self.bytes[KNOWN_ITEMS + usize::from(id / 8)] |= 1 << (id % 8);
+        Ok(())
+    }
+
+    /// Whether a quest still needs this kind of item. The game takes a kind off this list once it is done with.
+    pub fn is_critical_item(&self, id: u16) -> bool {
+        id < ITEM_KINDS && self.bytes[CRITICAL_ITEMS + usize::from(id / 8)] >> (id % 8) & 1 != 0
     }
 
     /// Every record in the container list, mod pages included. Empty when the list runs past the end of the file.

@@ -4,17 +4,17 @@ use eframe::egui::{self, RichText, TextEdit, Ui};
 
 use super::style::{card, main_button, note, number, warning};
 use super::{Change, TabState};
+use crate::document::Document;
 use crate::edit::{self, ATTRIBUTE, HIGHEST_MAXIMUM, NAME_LENGTH};
 use crate::record::{HITPOINTS, LAST_ATTRIBUTE, MAGIC, Record, SPIRIT, VITALITY};
 use crate::rules::GameData;
-use crate::save::Save;
 
 const HIGHEST_POINTS: i64 = 999;
 const MOST_GOLD: i64 = 999_999_999;
 
 pub fn show(
     ui: &mut Ui,
-    save: &Save,
+    save: &Document,
     r: &Record<'_>,
     names: &GameData,
     state: &mut TabState,
@@ -37,14 +37,16 @@ pub fn show(
             attributes(ui, r, names, changes, on)
         });
         card(right, "Health and magic", |ui| health(ui, r, changes, on));
-        card(right, "Party", |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Gold, shared by the whole party");
-                if let Some(v) = number(ui, "Gold", save.gold().into(), 0..=MOST_GOLD, on) {
-                    changes.push(Change::Gold(v as i32));
-                }
+        if let Some(save) = save.as_save() {
+            card(right, "Party", |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Gold, shared by the whole party");
+                    if let Some(v) = number(ui, "Gold", save.gold().into(), 0..=MOST_GOLD, on) {
+                        changes.push(Change::Gold(v as i32));
+                    }
+                });
             });
-        });
+        }
     });
 }
 
@@ -72,7 +74,7 @@ fn character(
     if !r.is_alive() {
         warning(
             ui,
-            "This character is dead. Raise them in the game; nothing here does that.",
+            "This character is dead. The Health tab can revive them.",
         );
     }
     ui.horizontal(|ui| {

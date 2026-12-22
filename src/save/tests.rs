@@ -111,7 +111,7 @@ fn character(r: &mut [u8], id: u8, flags: u32, npc: u8) {
 }
 
 /// Makes length and checksum right for whatever the bytes are.
-fn fix_up(b: &mut [u8]) {
+pub(crate) fn fix_up(b: &mut [u8]) {
     let length = b.len() as u32;
     write(b, 0x56, &length.to_le_bytes());
     let sum = b[GAME_AT..]

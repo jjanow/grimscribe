@@ -1389,6 +1389,7 @@ dependencies = [
  "dirs",
  "eframe",
  "egui_kittest",
+ "image",
  "rfd",
  "serde_json",
  "sha2",

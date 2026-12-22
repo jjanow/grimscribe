@@ -29,6 +29,10 @@ pub const LAST_SKILL: usize = 49;
 pub const LAST_WORN: usize = 10;
 pub const LAST_SPELL: usize = 199;
 pub const LAST_CRAFT: usize = 5;
+/// Resistances start at 1.
+pub const LAST_RESISTANCE: usize = 16;
+/// Places 1 to 7 are also where a blow can land.
+pub const LAST_BODY_PART: usize = 7;
 /// Former professions are 16 bits, one per class.
 pub const LAST_CLASS: usize = 16;
 
@@ -37,7 +41,9 @@ const FLAGS: usize = 0x018;
 const CONDITIONS: usize = 0x040;
 const CONDITION_SIZE: usize = 11;
 const ATTRIBUTES: usize = 0x195;
+const RESISTANCES: usize = 0x1C5;
 const SKILLS: usize = 0x209;
+const NATURAL_WEAPON: usize = 0x2D1;
 const WORN: usize = 0x2DD;
 const WORN_SIZE: usize = 12;
 const SPELLS: usize = 0x35D;
@@ -89,6 +95,11 @@ pub struct Item {
 }
 
 impl Item {
+    /// Flag bits.
+    pub const MAGICAL: u32 = 10;
+    pub const CRITICAL: u32 = 24;
+    pub const IDENTIFIED: u32 = 25;
+
     pub fn from_bytes(b: [u8; ITEM_SIZE]) -> Self {
         Self {
             id: u16::from_le_bytes([b[0], b[1]]),
@@ -108,12 +119,32 @@ impl Item {
         self.id == 0
     }
 
+    pub fn with_flag(self, bit: u32, on: bool) -> Self {
+        let flags = self.flags & !(1 << bit) | u32::from(on) << bit;
+        Self { flags, ..self }
+    }
+
+    /// The curse level the game notes on an item when it is put on. Above 0 it can't be taken off.
+    pub fn curse(self) -> u8 {
+        (self.flags >> 20 & 7) as u8
+    }
+
+    pub fn with_curse(self, level: u8) -> Self {
+        let flags = self.flags & !(7 << 20) | u32::from(level & 7) << 20;
+        Self { flags, ..self }
+    }
+
+    /// How far it is forged, 0 to 7. Each step is a point of armour.
+    pub fn forged(self) -> u8 {
+        (self.flags >> 14 & 7) as u8
+    }
+
     pub fn is_critical(self) -> bool {
-        self.flags & 1 << 24 != 0
+        self.flags & 1 << Self::CRITICAL != 0
     }
 
     pub fn is_identified(self) -> bool {
-        self.flags & 1 << 25 != 0
+        self.flags & 1 << Self::IDENTIFIED != 0
     }
 
     /// The kind of bag the item sits in. Only means that in the container list.
@@ -143,6 +174,16 @@ pub struct Attribute {
     /// Two percent modifiers; 0 means none.
     pub percent: [u8; 2],
     pub item_bonus: i8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Resistance {
+    pub base: u8,
+    pub item_bonus: i8,
+    /// From spells; wears off.
+    pub magic: i8,
+    /// From conditions; 0 means none.
+    pub percent: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -179,6 +220,10 @@ fn condition_at(n: usize) -> Option<usize> {
 
 fn attribute_at(n: usize) -> Option<usize> {
     entry(ATTRIBUTES, 4, n, 1, LAST_ATTRIBUTE)
+}
+
+fn resistance_at(n: usize) -> Option<usize> {
+    entry(RESISTANCES, 4, n, 1, LAST_RESISTANCE)
 }
 
 fn skill_at(n: usize) -> Option<usize> {
@@ -244,6 +289,13 @@ numbers! {
     /// Weight carried in tenths of a pound. The game works it out again when it loads a save.
     load, set_load: u16 = 0x026;
     age, set_age: u16 = 0x028;
+    /// The parts of the armour value: the race's, the class's, the conditions' and the worn items'.
+    natural_armour, set_natural_armour: i8 = 0x037;
+    class_armour, set_class_armour: i8 = 0x038;
+    condition_armour, set_condition_armour: i8 = 0x039;
+    item_armour, set_item_armour: i8 = 0x03A;
+    condition_to_hit, set_condition_to_hit: i8 = 0x03E;
+    item_to_hit, set_item_to_hit: i8 = 0x03F;
     race, set_race: u8 = 0x02A;
     /// 2 is female.
     sex, set_sex: u8 = 0x02B;
@@ -254,13 +306,23 @@ numbers! {
     days_dead, set_days_dead: u8 = 0x030;
     /// 1 to 40; 42 to 81 belong to the portraits mod.
     portrait, set_portrait: u8 = 0x3EC;
+    /// A racial power: a spell number, 0 for none.
+    power, set_power: u8 = 0x3ED;
+    /// `[?]` Comes from the game's race table with the power.
+    power_other, set_power_other: u8 = 0x3EE;
+    power_strength, set_power_strength: u8 = 0x3EF;
     /// 0 for a created character.
     npc_number, set_npc_number: u8 = 0x3F7;
     spells_to_learn, set_spells_to_learn: i16 = 0x3F8;
+    starting_age, set_starting_age: u16 = 0x3FE;
+    oldest_age, set_oldest_age: u16 = 0x400;
     old_age, set_old_age: u16 = 0x402;
     experience, set_experience: u32 = 0x404;
     /// Total experience at which the next level is reached.
     next_level_experience, set_next_level_experience: u32 = 0x408;
+    /// The Library's own number for a character. It keeps it in a game; 0 for an NPC. In the Library, 0 means that the
+    /// place is empty.
+    library_number, set_library_number: u32 = 0x410;
     /// Unspent points for attributes.
     bonus_points, set_bonus_points: i16 = 0x414;
     martial_points, set_martial_points: i16 = 0x418;
@@ -326,6 +388,21 @@ impl<'a> Record<'a> {
         })
     }
 
+    pub fn resistance(&self, n: usize) -> Option<Resistance> {
+        let [base, item, magic, percent] = get(self.0, resistance_at(n)?);
+        Some(Resistance {
+            base,
+            item_bonus: item as i8,
+            magic: magic as i8,
+            percent,
+        })
+    }
+
+    /// What the character fights with bare-handed, as an item of its own kind.
+    pub fn natural_weapon(&self) -> Item {
+        Item::from_bytes(get(self.0, NATURAL_WEAPON))
+    }
+
     pub fn skill(&self, n: usize) -> Option<Skill> {
         let [base, item, other, flags] = get(self.0, skill_at(n)?);
         Some(Skill {
@@ -342,8 +419,8 @@ impl<'a> Record<'a> {
         Some(Item::from_bytes(get(self.0, worn_at(n)?)))
     }
 
-    /// The 4 bytes before a worn item. The third is the item's armour, which the game works out again when it
-    /// loads a save; the others are `[?]`.
+    /// The 4 bytes before a worn item: for places 1 to 7 how likely a blow lands there and the name of that part of
+    /// the body, then the item's armour, which the game works out again when it loads a save, and the race's armour.
     pub fn worn_extra(&self, n: usize) -> Option<[u8; 4]> {
         Some(get(self.0, worn_extra_at(n)?))
     }
@@ -474,6 +551,23 @@ impl<'a> RecordMut<'a> {
 
     pub fn set_attribute_item_bonus(&mut self, n: usize, value: i8) -> Result<(), FieldError> {
         self.put_entry(attribute_at(n).map(|at| at + 3), value.to_le_bytes())
+    }
+
+    pub fn set_resistance_base(&mut self, n: usize, value: u8) -> Result<(), FieldError> {
+        self.put_entry(resistance_at(n), [value])
+    }
+
+    pub fn set_resistance_item_bonus(&mut self, n: usize, value: i8) -> Result<(), FieldError> {
+        self.put_entry(resistance_at(n).map(|at| at + 1), value.to_le_bytes())
+    }
+
+    pub fn set_natural_weapon(&mut self, item: Item) {
+        self.put(NATURAL_WEAPON, item.to_bytes());
+    }
+
+    /// Puts another record in this one's place.
+    pub fn replace(&mut self, bytes: &[u8; RECORD_SIZE]) {
+        *self.0 = *bytes;
     }
 
     pub fn set_skill_base(&mut self, n: usize, value: i8) -> Result<(), FieldError> {

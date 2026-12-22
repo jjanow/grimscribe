@@ -25,6 +25,7 @@ pub const STEAM_APP_ID: &str = "650670";
 pub const GOG_GAME_ID: &str = "1569130440";
 pub const GAME_EXE: &str = "Grimoire.exe";
 pub const GAME_PACK: &str = "BUNDLE-Z.RSF";
+pub const GAME_LIBRARY: &str = "RPG100.LIB";
 /// Save slots are numbered from 1 to this.
 pub const LAST_SLOT: u8 = 12;
 
@@ -155,6 +156,32 @@ impl GameFolder {
         self.redirect.as_deref().filter(|dir| dir.is_dir())
     }
 
+    /// The character Library here and the one in the VirtualStore copy, if they are there.
+    pub fn libraries(&self) -> Vec<LibraryFile> {
+        let own = if self.redirected {
+            SavePlace::VirtualStore
+        } else {
+            SavePlace::GameFolder
+        };
+        let places = [
+            (Some(&self.dir), own),
+            (self.redirect.as_ref(), SavePlace::VirtualStore),
+        ];
+        places
+            .into_iter()
+            .filter_map(|(dir, place)| {
+                let path = find_file(dir?, GAME_LIBRARY)?;
+                let meta = fs::metadata(&path).ok()?;
+                Some(LibraryFile {
+                    path,
+                    size: meta.len(),
+                    modified: meta.modified().ok(),
+                    place,
+                })
+            })
+            .collect()
+    }
+
     /// The saves here and in the VirtualStore copy, by slot number. When a slot is in both, the one
     /// in the game folder comes first, but a game whose writes are redirected reads the other one.
     pub fn saves(&self) -> io::Result<Vec<SaveSlot>> {
@@ -185,6 +212,14 @@ impl GameFolder {
 pub enum SavePlace {
     GameFolder,
     VirtualStore,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LibraryFile {
+    pub path: PathBuf,
+    pub size: u64,
+    pub modified: Option<SystemTime>,
+    pub place: SavePlace,
 }
 
 #[derive(Clone, Debug, PartialEq)]

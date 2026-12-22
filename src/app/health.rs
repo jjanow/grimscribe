@@ -4,10 +4,10 @@ use eframe::egui::{self, ProgressBar, RichText, Ui};
 
 use super::style::{bad, card, main_button, named, note, warning};
 use super::{Change, TabState};
+use crate::document::Document;
 use crate::heal::{self, AILMENTS, CURSE, DISEASE, ENCUMBRANCE, LYCANTHROPY, PETRIFICATION};
-use crate::record::{HITPOINTS, Item, LAST_CONDITION, LAST_WORN, MAGIC, Record, SPIRIT, VITALITY};
+use crate::record::{HITPOINTS, LAST_CONDITION, LAST_WORN, MAGIC, Record, SPIRIT, VITALITY};
 use crate::rules::GameData;
-use crate::save::{PARTY_SIZE, Save};
 
 const BARS: [(usize, &str); 4] = [
     (HITPOINTS, "hitpoints"),
@@ -18,17 +18,20 @@ const BARS: [(usize, &str); 4] = [
 
 pub fn show(
     ui: &mut Ui,
-    save: &Save,
+    save: &Document,
     r: &Record<'_>,
     names: &GameData,
     _state: &mut TabState,
     changes: &mut Vec<Change>,
 ) {
     let on = !save.is_read_only();
-    card(ui, "The whole party", |ui| {
-        let any = (0..PARTY_SIZE)
-            .filter_map(|n| save.character(n))
-            .any(|r| !r.is_empty() && heal::needs_healing(&r));
+    let everyone = if save.is_library() {
+        "The whole Library"
+    } else {
+        "The whole party"
+    };
+    card(ui, everyone, |ui| {
+        let any = save.characters().any(|(_, r)| heal::needs_healing(&r));
         ui.horizontal(|ui| {
             if main_button(ui, on && any, "Heal everybody").clicked() {
                 changes.push(Change::Party(Box::new(heal::everything)));
@@ -36,9 +39,9 @@ pub fn show(
             note(
                 ui,
                 if any {
-                    "Revives the dead, clears all ailments and fills the bars of everyone in the party."
+                    "Revives the dead, clears all ailments and fills everyone's bars."
                 } else {
-                    "Everyone in the party is well."
+                    "Everyone is well."
                 },
             );
         });
@@ -141,17 +144,12 @@ fn ailments(ui: &mut Ui, r: &Record<'_>, names: &GameData, on: bool, changes: &m
              the morning.",
         );
     }
-    if heal::has(r, CURSE) || (0..=LAST_WORN).any(|n| r.worn(n).is_some_and(is_stuck)) {
+    if heal::has(r, CURSE) || (0..=LAST_WORN).any(|n| r.worn(n).is_some_and(|i| i.curse() > 0)) {
         note(
             ui,
-            "Clearing Curse doesn't loosen a cursed item: it stays stuck to the character.",
+            "Clearing Curse doesn't loosen a cursed item. The Equipment tab can take one off.",
         );
     }
-}
-
-/// The game copies an item's curse level into these bits when it is put on.
-fn is_stuck(item: Item) -> bool {
-    !item.is_empty() && item.flags >> 20 & 7 != 0
 }
 
 fn ailment(

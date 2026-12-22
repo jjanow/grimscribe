@@ -4,14 +4,14 @@ use eframe::egui::{self, DragValue, RichText, TextEdit, Ui};
 
 use super::style::{accent, card, named, note, warning};
 use super::{Change, TabState};
+use crate::document::Document;
 use crate::fields::{self, Field, Group};
 use crate::record::Record;
 use crate::rules::GameData;
-use crate::save::Save;
 
 pub fn show(
     ui: &mut Ui,
-    save: &Save,
+    save: &Document,
     r: &Record<'_>,
     names: &GameData,
     state: &mut TabState,

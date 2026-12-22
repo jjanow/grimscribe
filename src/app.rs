@@ -2,7 +2,10 @@
 //! through [`Env`], so tests can drive it without a display, a game or a network.
 
 mod advanced;
+mod equipment;
 mod health;
+mod inventory;
+mod looks;
 mod profession;
 mod saves;
 mod skills;
@@ -19,11 +22,12 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Align, Align2, Layout, Margin, RichText, ThemePreference, Ui, Vec2};
 
 use crate::backup::{self, Backup, GameState, SafeWriter};
+use crate::document::Document;
 use crate::paths::{self, GameFolder, Roots};
 use crate::record::{FieldError, RecordMut};
 use crate::rules::GameData;
-use crate::save::PARTY_SIZE;
 use crate::session::Session;
+use crate::transfer::{self, Copied, Place};
 use style::{accent, bad, good, main_button, note};
 use updates::Updates;
 
@@ -94,10 +98,14 @@ enum Tab {
     Spells,
     Profession,
     Health,
+    Equipment,
+    Inventory,
+    Appearance,
     Advanced,
 }
 
 type Edit = Box<dyn FnOnce(&mut RecordMut<'_>) -> Result<(), FieldError>>;
+type FileEdit = Box<dyn FnOnce(&mut Document, usize, &GameData) -> Result<(), String>>;
 type PartyEdit = Box<dyn Fn(&mut RecordMut<'_>) -> Result<(), FieldError>>;
 
 /// What a tab wants done. Tabs only read the save; the changes are made after they are drawn.
@@ -106,6 +114,8 @@ enum Change {
     /// The same edit for everybody in the party.
     Party(PartyEdit),
     Gold(i32),
+    /// Something beyond one record, given the character's place.
+    File(FileEdit),
     /// Input that wasn't taken, as a message.
     Refused(String),
 }
@@ -113,6 +123,12 @@ enum Change {
 impl Change {
     fn edit(f: impl FnOnce(&mut RecordMut<'_>) -> Result<(), FieldError> + 'static) -> Self {
         Self::Edit(Box::new(f))
+    }
+
+    fn file(
+        f: impl FnOnce(&mut Document, usize, &GameData) -> Result<(), String> + 'static,
+    ) -> Self {
+        Self::File(Box::new(f))
     }
 
     /// An edit that can't fail.
@@ -134,6 +150,9 @@ struct TabState {
     find: String,
     spells: spells::State,
     profession: profession::State,
+    equipment: equipment::State,
+    inventory: inventory::State,
+    looks: looks::State,
 }
 
 /// Something that would drop unsaved changes, waiting for a yes.
@@ -165,6 +184,10 @@ pub struct App {
     who: usize,
     tab: Tab,
     state: TabState,
+    /// A character to put into this file or another one.
+    copied: Option<Copied>,
+    /// Whether worn items come along.
+    copy_items: bool,
     /// The list of backups, while its window is open.
     backups: Option<Vec<saves::BackupRow>>,
     pending: Option<Pending>,
@@ -219,7 +242,12 @@ impl App {
                 find: String::new(),
                 spells: Default::default(),
                 profession: Default::default(),
+                equipment: Default::default(),
+                inventory: Default::default(),
+                looks: Default::default(),
             },
+            copied: None,
+            copy_items: true,
             backups: None,
             pending: None,
             closing: false,
@@ -300,12 +328,15 @@ impl App {
     /// Chooses the character at this place, or the first one if nobody is there.
     fn choose(&mut self, who: usize) {
         let Some(session) = &self.session else { return };
-        let there = |&n: &usize| session.save().character(n).is_some_and(|r| !r.is_empty());
-        let Some(who) = std::iter::once(who).chain(0..PARTY_SIZE).find(there) else {
+        let file = session.save();
+        let there = |&n: &usize| file.character(n).is_some();
+        let Some(who) = std::iter::once(who).chain(0..file.places()).find(there) else {
             return;
         };
         self.who = who;
         self.state.profession = Default::default();
+        self.state.equipment = Default::default();
+        self.state.looks.forget_choice();
         if let Some(r) = session.save().character(who) {
             self.state.name = r.name();
             self.state.level = r.level().saturating_add(1);
@@ -349,11 +380,13 @@ impl App {
         let mut refused = None;
         for change in changes {
             let done = match change {
-                Change::Gold(gold) => session.save_mut().set_gold(gold).map_err(|e| e.to_string()),
+                Change::Gold(gold) => (session.save_mut().as_save_mut())
+                    .and_then(|save| save.set_gold(gold))
+                    .map_err(|e| e.to_string()),
+                Change::File(edit) => edit(session.save_mut(), self.who, &self.names),
                 Change::Refused(why) => Err(why),
-                Change::Party(edit) => (0..PARTY_SIZE).try_for_each(|n| {
-                    let there = session.save().character(n).is_some_and(|r| !r.is_empty());
-                    if !there {
+                Change::Party(edit) => (0..session.save().places()).try_for_each(|n| {
+                    if session.save().character(n).is_none() {
                         return Ok(());
                     }
                     let mut r = session
@@ -512,10 +545,7 @@ impl App {
         }
         let path = session.path().to_owned();
         ui.horizontal_wrapped(|ui| {
-            for n in 0..PARTY_SIZE {
-                let Some(r) = save.character(n).filter(|r| !r.is_empty()) else {
-                    continue;
-                };
+            for (n, r) in save.characters() {
                 let class = self.names.class_label(r.class().into());
                 let mut text = format!("{}\n{class} {}", r.name(), r.level());
                 if r.is_recruited() {
@@ -536,6 +566,13 @@ impl App {
             ui.label(RichText::new(format!("Read only. {why}")).color(bad(ui)));
             note(ui, "A backup can still be put back over it.");
         }
+        let copying = copy_bar(
+            ui,
+            save,
+            self.who,
+            self.copied.as_ref(),
+            &mut self.copy_items,
+        );
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             for (tab, name) in [
@@ -544,15 +581,24 @@ impl App {
                 (Tab::Spells, "Spells"),
                 (Tab::Profession, "Profession"),
                 (Tab::Health, "Health"),
+                (Tab::Equipment, "Equipment"),
+                (Tab::Inventory, "Inventory"),
+                (Tab::Appearance, "Appearance"),
                 (Tab::Advanced, "Advanced"),
             ] {
-                ui.selectable_value(&mut self.tab, tab, name);
+                // The Library has no party.
+                if tab != Tab::Inventory || !save.is_library() {
+                    ui.selectable_value(&mut self.tab, tab, name);
+                }
             }
         });
         ui.separator();
         let mut changes = Vec::new();
-        match save.character(self.who).filter(|r| !r.is_empty()) {
-            None => note(ui, "There is nobody in this party."),
+        if save.is_library() && self.tab == Tab::Inventory {
+            self.tab = Tab::Stats;
+        }
+        match save.character(self.who) {
+            None => note(ui, "There is nobody here."),
             Some(r) => {
                 let show = match self.tab {
                     Tab::Stats => stats::show,
@@ -560,6 +606,9 @@ impl App {
                     Tab::Spells => spells::show,
                     Tab::Profession => profession::show,
                     Tab::Health => health::show,
+                    Tab::Equipment => equipment::show,
+                    Tab::Inventory => inventory::show,
+                    Tab::Appearance => looks::show,
                     Tab::Advanced => advanced::show,
                 };
                 egui::ScrollArea::vertical()
@@ -571,11 +620,50 @@ impl App {
             }
         }
         self.apply(changes);
+        if let Some(what) = copying {
+            self.copy_or_paste(what);
+        }
         if let Some(who) = chosen {
             self.choose(who);
         }
         if reload {
             self.request(ui.ctx(), Pending::Open(path));
+        }
+    }
+
+    fn copy_or_paste(&mut self, what: Copying) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        let place = match what {
+            Copying::Copy => {
+                let Some(r) = session.save().character(self.who) else {
+                    return;
+                };
+                match transfer::copy(&r) {
+                    Ok(copied) => {
+                        let name = copied.name.clone();
+                        self.copied = Some(copied);
+                        self.say(format!(
+                            "{name} is copied. Open another save or the Library to put a copy there."
+                        ));
+                    }
+                    Err(why) => self.fail(why),
+                }
+                return;
+            }
+            Copying::Add => Place::New,
+            Copying::Replace => Place::Over(self.who),
+        };
+        let Some(copied) = &self.copied else { return };
+        let name = copied.name.clone();
+        let tables = self.names.tables();
+        match transfer::paste(session.save_mut(), copied, place, self.copy_items, tables) {
+            Ok(who) => {
+                self.choose(who);
+                self.say(format!("{name} is here now. Save changes to keep it."));
+            }
+            Err(why) => self.fail(why),
         }
     }
 
@@ -585,7 +673,7 @@ impl App {
         };
         let (question, yes) = match &what {
             Pending::Open(_) => (
-                "Open the other save and lose them?",
+                "Open the other file and lose them?",
                 "Drop changes and open",
             ),
             Pending::Folder(_) => (
@@ -678,6 +766,54 @@ impl App {
         self.backups_window(ui.ctx());
         self.pending_dialog(ui.ctx());
     }
+}
+
+/// What the copy bar was asked to do.
+#[derive(Clone, Copy)]
+enum Copying {
+    Copy,
+    Add,
+    Replace,
+}
+
+/// Copying a character, within a file or into another one.
+fn copy_bar(
+    ui: &mut Ui,
+    file: &Document,
+    who: usize,
+    copied: Option<&Copied>,
+    with_items: &mut bool,
+) -> Option<Copying> {
+    let r = file.character(who);
+    let on = !file.is_read_only();
+    let mut what = None;
+    ui.horizontal_wrapped(|ui| {
+        let npc = r.is_some_and(|r| r.is_recruited() || r.npc_number() != 0);
+        let copy = ui
+            .add_enabled(r.is_some() && !npc, egui::Button::new("Copy character"))
+            .on_hover_text("To put a copy into another save or the Library")
+            .on_disabled_hover_text("A recruited character can't be copied.");
+        if copy.clicked() {
+            what = Some(Copying::Copy);
+        }
+        let Some(copied) = copied else { return };
+        let add = egui::Button::new(format!("Add {} here", copied.name));
+        if ui.add_enabled(on, add).clicked() {
+            what = Some(Copying::Add);
+        }
+        if let Some(r) = r {
+            let text = format!("Replace {} with {}", r.name(), copied.name);
+            if ui
+                .add_enabled(on && !npc, egui::Button::new(text))
+                .clicked()
+            {
+                what = Some(Copying::Replace);
+            }
+        }
+        ui.checkbox(with_items, "With worn items")
+            .on_hover_text("Items a quest needs are never copied.");
+    });
+    what
 }
 
 impl eframe::App for App {

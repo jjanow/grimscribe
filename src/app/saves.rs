@@ -1,7 +1,7 @@
 //! The list of saves on the left, folders, and the window with backups.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use eframe::egui::{
     self, Align, Align2, CornerRadius, Layout, Margin, RichText, Sense, Stroke, Ui, Vec2,
@@ -10,10 +10,10 @@ use eframe::egui::{
 use super::style::{accent, age, bad, note, section, warning};
 use super::{App, Pending};
 use crate::backup::Backup;
-use crate::paths::{self, GameFolder, SavePlace, SaveSlot};
+use crate::document::{Document, Kind};
+use crate::paths::{self, GameFolder, LibraryFile, SavePlace, SaveSlot};
 use crate::record::Record;
 use crate::rules::GameData;
-use crate::save::{PARTY_SIZE, Save};
 use crate::session;
 
 /// One row of the list.
@@ -21,6 +21,11 @@ pub enum Slot {
     File {
         file: SaveSlot,
         /// What the save says about itself, or why it can't be opened.
+        about: Result<About, String>,
+    },
+    /// The character Library.
+    Library {
+        file: LibraryFile,
         about: Result<About, String>,
     },
     /// The file is gone, but there are backups of it.
@@ -56,25 +61,25 @@ pub fn place_of(folders: &mut Vec<GameFolder>, folder: GameFolder) -> usize {
     }
 }
 
-fn read(path: &Path, names: &GameData) -> Result<About, String> {
+fn read(kind: Kind, path: &Path, names: &GameData) -> Result<About, String> {
     let bytes = crate::backup::open(path).map_err(|e| e.message)?.bytes;
-    let save = Save::open(bytes).map_err(|e| e.to_string())?;
+    let file = Document::open(kind, bytes)?;
     let member = |r: Record<'_>| {
         let class = names.class_label(r.class().into());
         let npc = if r.is_recruited() { ", NPC" } else { "" };
         format!("{} ({class} {}{npc})", r.name(), r.level())
     };
-    let members: Vec<String> = (0..PARTY_SIZE)
-        .filter_map(|n| save.character(n))
-        .filter(|r| !r.is_empty())
-        .map(member)
-        .collect();
+    let members: Vec<String> = file.characters().map(|(_, r)| member(r)).collect();
+    let text = |of: fn(&crate::save::Save) -> String| file.as_save().map(of).unwrap_or_default();
     Ok(About {
-        comment: save.comment(),
-        party: save.party_name(),
-        date: save.date(),
-        members: members.join(", "),
-        damaged: save.is_read_only(),
+        comment: text(|s| s.comment()),
+        party: text(|s| s.party_name()),
+        date: text(|s| s.date()),
+        members: match members.len() {
+            0 => "Nobody yet.".into(),
+            _ => members.join(", "),
+        },
+        damaged: file.is_read_only(),
     })
 }
 
@@ -85,8 +90,12 @@ impl About {
         }
         let title = [self.comment.as_str(), self.party.as_str()];
         let title: Vec<&str> = title.into_iter().filter(|t| !t.is_empty()).collect();
-        ui.label(RichText::new(title.join(" · ")).small());
-        note(ui, &self.date);
+        if !title.is_empty() {
+            ui.label(RichText::new(title.join(" · ")).small());
+        }
+        if !self.date.is_empty() {
+            note(ui, &self.date);
+        }
         note(ui, &self.members);
     }
 }
@@ -95,6 +104,7 @@ impl App {
     /// Reads the names and the list of saves of the chosen folder. A folder that only holds saves borrows the names
     /// from an install found elsewhere.
     pub(super) fn load_folder(&mut self) {
+        self.state.looks = Default::default();
         let chosen = self.folders.get(self.folder);
         self.names = chosen.map_or_else(GameData::none, GameData::load);
         if self.names.tables().is_none() {
@@ -156,13 +166,17 @@ impl App {
                 self.slots = files
                     .into_iter()
                     .map(|file| Slot::File {
-                        about: read(&file.path, &self.names),
+                        about: read(Kind::Save, &file.path, &self.names),
                         file,
                     })
                     .chain(
                         lost.into_iter()
                             .map(|(number, backups)| Slot::Lost { number, backups }),
                     )
+                    .chain(folder.libraries().into_iter().map(|file| Slot::Library {
+                        about: read(Kind::Library, &file.path, &self.names),
+                        file,
+                    }))
                     .collect();
             }
             Err(e) => {
@@ -183,9 +197,14 @@ impl App {
         };
         let known = self.slots.iter().filter_map(|s| match s {
             Slot::File { file, .. } => Some(file),
-            Slot::Lost { .. } => None,
+            _ => None,
         });
-        if !known.eq(files.iter()) {
+        let libraries = self.slots.iter().filter_map(|s| match s {
+            Slot::Library { file, .. } => Some(file),
+            _ => None,
+        });
+        let now = self.folders.get(self.folder).map(GameFolder::libraries);
+        if !known.eq(files.iter()) || !libraries.eq(now.iter().flatten()) {
             self.refresh();
         }
     }
@@ -198,7 +217,7 @@ impl App {
         match self.env.writer.list_backups(session.path()) {
             Ok(list) => {
                 let row = |backup: Backup| BackupRow {
-                    about: read(&backup.path, &self.names),
+                    about: read(session.kind(), &backup.path, &self.names),
                     backup,
                 };
                 self.backups = Some(list.into_iter().map(row).collect());
@@ -358,9 +377,14 @@ impl App {
 
 /// Draws a row and gives the file to open if it was clicked.
 fn row(ui: &mut Ui, slot: &Slot, open: Option<&Path>) -> Option<PathBuf> {
-    let (number, path) = match slot {
-        Slot::File { file, .. } => (file.number, Some(&file.path)),
-        Slot::Lost { number, .. } => (*number, None),
+    let (title, path, modified) = match slot {
+        Slot::File { file, .. } => (
+            format!("Slot {}", file.number),
+            Some(&file.path),
+            file.modified,
+        ),
+        Slot::Library { file, .. } => ("Library".into(), Some(&file.path), file.modified),
+        Slot::Lost { number, .. } => (format!("Slot {number}"), None, None),
     };
     let selected = path.is_some() && path.map(PathBuf::as_path) == open;
     let fill = if selected {
@@ -373,7 +397,6 @@ fn row(ui: &mut Ui, slot: &Slot, open: Option<&Path>) -> Option<PathBuf> {
     } else {
         Stroke::NONE
     };
-    let title = format!("Slot {number}");
     let frame = egui::Frame::new()
         .fill(fill)
         .corner_radius(CornerRadius::same(8))
@@ -385,9 +408,9 @@ fn row(ui: &mut Ui, slot: &Slot, open: Option<&Path>) -> Option<PathBuf> {
             ui.style_mut().interaction.selectable_labels = false;
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&title).strong());
-                if let Slot::File { file, .. } = slot {
+                if let Some(modified) = modified {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        note(ui, file.modified.map(|t: SystemTime| age(t)).unwrap_or_default());
+                        note(ui, age(modified));
                     });
                 }
             });
@@ -413,6 +436,18 @@ fn row(ui: &mut Ui, slot: &Slot, open: Option<&Path>) -> Option<PathBuf> {
                                 names.join(", ")
                             ),
                         );
+                    }
+                }
+                Slot::Library { file, about } => {
+                    note(ui, "Characters to start a new game with.");
+                    match about {
+                        Ok(about) => about.show(ui),
+                        Err(why) => {
+                            ui.label(RichText::new(why).small().color(bad(ui)));
+                        }
+                    }
+                    if file.place == SavePlace::VirtualStore {
+                        note(ui, "Windows keeps this copy in its VirtualStore folder.");
                     }
                 }
                 Slot::Lost { backups, .. } => note(

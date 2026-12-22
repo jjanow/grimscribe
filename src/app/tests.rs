@@ -12,8 +12,8 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use super::*;
 use crate::record::{MAGIC, VITALITY};
 use crate::rules::tests::{game_data, game_data_with};
-use crate::save::Save;
 use crate::save::tests::fixture;
+use crate::save::{PARTY_SIZE, Save};
 
 struct Scratch {
     dir: PathBuf,
@@ -168,12 +168,20 @@ impl Window {
         self.scratch.dir.join("game").join(format!("{slot:03}.SVG"))
     }
 
+    fn library(&self) -> PathBuf {
+        self.scratch.dir.join("game").join("RPG100.LIB")
+    }
+
     fn on_disk(&self, slot: u8) -> Save {
         Save::open(fs::read(self.file(slot)).unwrap()).unwrap()
     }
 
-    fn save(&self) -> &Save {
+    fn document(&self) -> &Document {
         self.ui.state().session.as_ref().unwrap().save()
+    }
+
+    fn save(&self) -> &Save {
+        self.document().as_save().unwrap()
     }
 }
 
@@ -278,7 +286,7 @@ fn a_damaged_save_is_read_only_in_every_tab() {
     }
     assert!(w.is_disabled("Raise") && w.is_disabled("Add skill"));
     w.click_button("Advanced");
-    w.click("General (21)");
+    w.click("General (37)");
     let node = w.ui.get_by_role_and_label(Role::SpinButton, "Level");
     assert!(node.accesskit_node().is_disabled());
 }
@@ -377,7 +385,7 @@ fn advanced_refuses_what_doesnt_fit() {
     let mut w = Window::new("advanced", true);
     w.click_button("Slot 1");
     w.click_button("Advanced");
-    w.click("General (21)");
+    w.click("General (37)");
     w.number("Level", "300");
     assert!(w.sees("300 doesn't fit"));
     assert_eq!(w.save().character(0).unwrap().level(), 3);
@@ -509,7 +517,7 @@ fn all_spells_of_a_school_are_learned_up_to_the_circle() {
     let mut w = Window::new("school", true);
     w.click_button("Slot 1");
     w.click_button("Advanced");
-    w.click("General (21)");
+    w.click("General (37)");
     w.number("Level", "4");
     w.click_button("Spells");
     w.click("PAGES 8: 0 of 1 known");
@@ -646,7 +654,7 @@ fn everybody_is_healed_at_once() {
         assert!(r.is_empty() || r.is_alive() && !crate::heal::needs_healing(&r));
         assert_eq!(r.is_empty(), n > 2);
     }
-    assert!(w.is_disabled("Heal everybody") && w.sees("Everyone in the party is well"));
+    assert!(w.is_disabled("Heal everybody") && w.sees("Everyone is well"));
     w.click_button("Save changes");
     assert!(w.on_disk(1).character(1).unwrap().is_alive());
 }
@@ -720,7 +728,7 @@ fn a_threshold_that_cant_be_converted_is_explained() {
     let mut w = Window::new("threshold", true);
     w.click_button("Slot 1");
     w.click_button("Advanced");
-    w.click("General (21)");
+    w.click("General (37)");
     w.number("Experience for the next level", "10");
     w.click_button("Profession");
     w.click("Just change it");
@@ -762,4 +770,195 @@ fn a_damaged_saves_professions_are_only_shown() {
     assert!(node.accesskit_node().is_disabled());
     let node = w.ui.get_by_role_and_label(Role::ComboBox, "New profession");
     assert!(node.accesskit_node().is_disabled());
+}
+
+/// Slot 1 with the armoury's sword, shield and an unidentified quest key among the party's items, and a Library.
+fn armed_window(test: &str) -> Window {
+    let mut w = Window::new(test, true);
+    let mut save = Save::open(party(111)).unwrap();
+    for n in 0..crate::save::PARTY_ITEMS {
+        save.set_party_item(n, Default::default()).unwrap();
+    }
+    for (n, id, flags) in [(0, 20, 1 << 25), (1, 22, 1 << 25), (4, 24, 1 << 24)] {
+        let item = crate::record::Item {
+            id,
+            charges: 2,
+            quantity: 1,
+            flags,
+        };
+        save.set_party_item(n, item).unwrap();
+    }
+    for n in 0..3 {
+        let mut r = save.character_mut(n).unwrap();
+        for place in 0..=10 {
+            r.set_worn(place, Default::default()).unwrap();
+        }
+    }
+    save.character_mut(1).unwrap().set_class(1);
+    // No kind of item is needed by a quest, but for the mark on the copy above.
+    let mut bytes = save.to_bytes().unwrap();
+    bytes[0x4063 + 0x8BE2..][..128].fill(0);
+    crate::save::tests::fix_up(&mut bytes);
+    fs::write(w.file(1), bytes).unwrap();
+    fs::write(
+        w.library(),
+        crate::library::tests::library(&["LENA", "LARS"]),
+    )
+    .unwrap();
+    w.ui.state_mut().names = crate::gear::tests::armoury();
+    w.click_button("Rescan");
+    w.click_button("Slot 1");
+    w
+}
+
+fn type_into(w: &mut Window, field: &str, text: &str) {
+    w.ui.get_by_role_and_label(Role::TextInput, field).click();
+    w.frames();
+    w.ui.event(egui::Event::Text(text.into()));
+    w.frames();
+}
+
+#[test]
+fn items_are_put_on_and_taken_off() {
+    let mut w = armed_window("equipment");
+    w.click_button("Equipment");
+    let names = crate::gear::tests::armoury();
+    let prime = names.place_label(6);
+    w.click_button(&format!("Choose for {prime}"));
+    w.click_button("Put on Sword from slot 1");
+    let r = w.save().character(0).unwrap();
+    assert_eq!((r.worn(6).unwrap().id, r.item_to_hit()), (20, 5));
+    assert!(w.save().party_item(0).unwrap().is_empty());
+    w.click_button("Put on new Greatsword");
+    assert_eq!(w.save().character(0).unwrap().worn(6).unwrap().id, 21);
+    assert_eq!(w.save().party_item(0).unwrap().id, 20);
+    w.click_button(&format!("Take off {prime}"));
+    assert!(w.save().character(0).unwrap().worn(6).unwrap().is_empty());
+    assert!(w.is_disabled(&format!("Take off {prime}")));
+
+    // The second character's class may wear none of it.
+    w.ui.state_mut().choose(1);
+    w.frames();
+    w.click_button(&format!("Choose for {prime}"));
+    assert!(w.is_disabled("Put on Sword from slot 1"));
+    assert!(w.sees("can't wear it: profession") && w.sees("nothing that fits"));
+}
+
+#[test]
+fn the_partys_items_are_changed() {
+    let mut w = armed_window("inventory");
+    w.click_button("Inventory");
+    assert!(w.sees("3 of 100 slots used") && w.sees("ANNA, CORA"));
+    // The quest item is locked.
+    assert!(w.is_disabled("Remove slot 5") && !w.is_disabled("Remove slot 1"));
+    w.click_button("Identify slot 5");
+    assert!(w.save().party_item(4).unwrap().is_identified());
+    assert!(w.is_disabled("Identify all"));
+    w.click("Unlock quest items");
+    w.number("Charges in slot 5", "99");
+    assert_eq!(w.save().party_item(4).unwrap().charges, 12);
+    w.click_button("Remove slot 5");
+    w.click_button("Remove slot 1");
+    assert!(w.save().party_item(4).unwrap().is_empty());
+
+    type_into(&mut w, "Find a new one", "shie");
+    w.click_button("Add Shield");
+    assert_eq!(w.save().party_item(0).unwrap().id, 22);
+    w.click_button("Save changes");
+    assert_eq!(w.on_disk(1).party_item(0).unwrap().id, 22);
+    assert!(w.sees("In bags"));
+}
+
+#[test]
+fn race_sex_and_portrait_are_changed() {
+    let mut w = armed_window("looks");
+    w.click_button("Appearance");
+    w.click("Female");
+    assert_eq!(w.save().character(0).unwrap().sex(), 2);
+    let race = game_data().race_label(14);
+    w.ui.state_mut().state.looks.choose_race(14);
+    w.frames();
+    assert!(w.sees("Natural armour") && w.save().character(0).unwrap().race() == 1);
+    w.click_button(&format!("Change to {race}"));
+    let r = w.save().character(0).unwrap();
+    assert_eq!((r.race(), r.natural_armour(), r.power()), (14, 22, 5));
+    // The recruited one keeps what the story gave.
+    w.ui.state_mut().choose(2);
+    w.frames();
+    assert!(w.sees("can't be changed here") && !w.sees("Choose a race"));
+}
+
+#[test]
+fn a_portrait_is_picked_from_the_games_pictures() {
+    let mut w = armed_window("portrait");
+    w.ui.state_mut().names = crate::rules::tests::with_portraits(crate::gear::tests::armoury());
+    w.click_button("Appearance");
+    assert!(w.sees("Portrait number 0"));
+    w.click_button("Portrait 7");
+    assert_eq!(w.save().character(0).unwrap().portrait(), 7);
+}
+
+#[test]
+fn library_characters_are_edited_and_copied_both_ways() {
+    let mut w = armed_window("library");
+    w.click_button("Library");
+    assert!(w.document().is_library() && !w.sees("Gold, shared"));
+    assert!(
+        w.ui.query_by_role_and_label(Role::Button, "Inventory")
+            .is_none()
+    );
+    let strength = game_data().attribute_label(4);
+    w.number(&strength, "77");
+    w.click_button("Copy character");
+    w.click_button("Save changes");
+    let bytes = fs::read(w.library()).unwrap();
+    let on_disk = crate::library::Library::open(bytes).unwrap();
+    assert_eq!(on_disk.problem(), None);
+    assert_eq!(on_disk.character(0).unwrap().attribute(4).unwrap().base, 77);
+
+    w.click_button("Slot 1");
+    w.click_button("Add LENA here");
+    let r = w.save().character(3).unwrap();
+    assert_eq!(
+        (r.name().as_str(), r.attribute(4).unwrap().base),
+        ("LENA", 77)
+    );
+    assert_eq!(w.ui.state().who, 3);
+
+    // ANNA goes the other way, over LARS.
+    w.ui.state_mut().choose(0);
+    w.frames();
+    w.click_button("Copy character");
+    w.click_button("Save changes");
+    w.click_button("Library");
+    w.ui.state_mut().choose(1);
+    w.frames();
+    w.click_button("Replace LARS with ANNA");
+    let r = w.document().character(1).unwrap();
+    assert_eq!(
+        (r.name().as_str(), r.id(), r.library_number()),
+        ("ANNA", 0, 2)
+    );
+    assert_eq!(w.document().places(), 2);
+
+    // Healing goes for everyone there.
+    w.click_button("Health");
+    assert!(w.sees("The whole Library"));
+}
+
+#[test]
+fn a_damaged_library_is_read_only_and_recruits_cant_be_copied() {
+    let mut w = armed_window("bad-library");
+    w.ui.state_mut().choose(2);
+    w.frames();
+    assert!(w.is_disabled("Copy character"));
+    let mut bytes = fs::read(w.library()).unwrap();
+    bytes[0x20] ^= 1;
+    fs::write(w.library(), bytes).unwrap();
+    w.click_button("Rescan");
+    w.click_button("Library");
+    assert!(w.sees("the game won't open it"));
+    w.click_button("Equipment");
+    let place = game_data().place_label(6);
+    assert!(w.is_disabled(&format!("Choose for {place}")));
 }

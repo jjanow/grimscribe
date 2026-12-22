@@ -4,11 +4,11 @@ use eframe::egui::{self, Checkbox, RichText, Ui};
 
 use super::style::{card, main_button, named, note, warning};
 use super::{Change, TabState};
+use crate::document::Document;
 use crate::fields::Group;
 use crate::profession::{self, Difference, Refused, Way};
 use crate::record::{LAST_CRAFT, Record};
 use crate::rules::{CLASSES, GameData, Tables};
-use crate::save::Save;
 
 /// What is typed or chosen in this tab but not part of the save.
 #[derive(Default)]
@@ -20,7 +20,7 @@ pub struct State {
 
 pub fn show(
     ui: &mut Ui,
-    save: &Save,
+    save: &Document,
     r: &Record<'_>,
     names: &GameData,
     state: &mut TabState,
@@ -170,8 +170,8 @@ fn change(
             warning(
                 ui,
                 format!(
-                    "{} is worn, but the new profession can't put it on. It stays on; take it off in the game if you \
-                     want to play by the rules.",
+                    "{} is worn, but the new profession can't put it on. It stays on; the Equipment tab takes it off, \
+                     if you want to play by the rules.",
                     names.item_label(id.into())
                 ),
             );

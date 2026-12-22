@@ -14,7 +14,8 @@ use sha2::{Digest, Sha256};
 
 use crate::pack::{Error, Keys, Pack, Texts, damaged, i16_at, i32_at, u16_at, u32_at};
 use crate::paths::GameFolder;
-use crate::record::LAST_CRAFT;
+use crate::portraits::Portraits;
+use crate::record::{LAST_BODY_PART, LAST_CRAFT};
 
 /// SHA-256 of `Grimoire.exe` 3.0.0.0-R, the only build whose keys and tables are known.
 const KNOWN_PROGRAM: [u8; 32] = [
@@ -31,6 +32,8 @@ pub const ITEMS: usize = 1024;
 const LIMITED_ATTRIBUTES: usize = 10;
 
 const CONDITIONS: usize = 30;
+const RESISTANCES: usize = crate::record::LAST_RESISTANCE;
+const LAST_RACE_WITHOUT_POWER: usize = 5;
 const ATTRIBUTES: usize = 11;
 const BOOKS: usize = 5;
 /// Where the crafts' names are in the `@GUI` texts, from craft 1 on. The game has this list in its program.
@@ -75,26 +78,42 @@ impl fmt::Display for Problem {
 }
 
 /// What the game's own files say, if they could be read.
-pub struct GameData(Result<Tables, Problem>);
+pub struct GameData {
+    tables: Result<Tables, Problem>,
+    portraits: Portraits,
+}
 
 impl GameData {
     /// Reads the tables from the game in `folder`. Reads files only; takes a moment, so do it once.
     pub fn load(folder: &GameFolder) -> GameData {
-        GameData(load(folder))
+        let mut portraits = Portraits::default();
+        let tables = load(folder, &mut portraits);
+        if tables.is_ok() {
+            portraits.add_custom(&folder.dir);
+        }
+        GameData { tables, portraits }
     }
 
     /// No game at hand.
     pub fn none() -> GameData {
-        GameData(Err(Problem::NoProgram))
+        GameData {
+            tables: Err(Problem::NoProgram),
+            portraits: Portraits::default(),
+        }
     }
 
     pub fn tables(&self) -> Option<&Tables> {
-        self.0.as_ref().ok()
+        self.tables.as_ref().ok()
+    }
+
+    /// Empty without the game.
+    pub fn portraits(&self) -> &Portraits {
+        &self.portraits
     }
 
     /// Why there are no tables. `None` when there are.
     pub fn problem(&self) -> Option<&Problem> {
-        self.0.as_ref().err()
+        self.tables.as_ref().err()
     }
 
     /// The identified name, or "Item 12" without one. The other labels work the same way.
@@ -126,6 +145,15 @@ impl GameData {
         self.label("Condition", id, |t| t.conditions.get(id))
     }
 
+    pub fn resistance_label(&self, id: usize) -> String {
+        self.label("Resistance", id, |t| t.resistances.get(id))
+    }
+
+    /// Places for worn items, 1 to 10.
+    pub fn place_label(&self, id: usize) -> String {
+        self.label("Place", id, |t| t.slots.get(id))
+    }
+
     /// Crafts are numbered from 1 here; craft n is number n - 1 of a character record.
     pub fn craft_label(&self, id: usize) -> String {
         self.label("Craft", id, |t| t.crafts.get(id))
@@ -144,7 +172,7 @@ impl GameData {
     }
 }
 
-fn load(folder: &GameFolder) -> Result<Tables, Problem> {
+fn load(folder: &GameFolder, portraits: &mut Portraits) -> Result<Tables, Problem> {
     let program = folder.exe.as_ref().ok_or(Problem::NoProgram)?;
     let pack = folder.pack.as_ref().ok_or(Problem::NoPack)?;
 
@@ -157,7 +185,10 @@ fn load(folder: &GameFolder) -> Result<Tables, Problem> {
     File::open(pack)
         .map_err(Error::from)
         .and_then(|file| Pack::open(BufReader::new(file), keys))
-        .and_then(|mut pack| Tables::read(&mut pack))
+        .and_then(|mut pack| {
+            *portraits = Portraits::read(&mut pack);
+            Tables::read(&mut pack)
+        })
         .map_err(|e| unreadable(crate::paths::GAME_PACK, e))
 }
 
@@ -174,6 +205,8 @@ pub struct Tables {
     pub attributes: Vec<String>,
     /// 1 to 30, numbered like the conditions of a character record.
     pub conditions: Vec<String>,
+    /// 1 to 16.
+    pub resistances: Vec<String>,
     /// Names for [`ItemType::kind`].
     pub item_kinds: Vec<String>,
     /// Names for [`ItemType::class`].
@@ -218,6 +251,21 @@ pub struct ItemType {
     /// Bit class - 1: this class may wear it.
     pub classes: u16,
     pub females_only: bool,
+    /// Needed by a quest, for as long as the save doesn't say otherwise.
+    pub critical: bool,
+    pub magical: bool,
+    /// Copies stack by their charges.
+    pub stacks_charges: bool,
+    /// The kind of bag it is. 0 = none.
+    pub container: u8,
+    /// What wearing it adds: the number of an attribute, resistance or skill, and how much. 0 = none.
+    pub attribute: (u8, i16),
+    pub resistance: (u8, i16),
+    pub skill_bonus: (u8, u8),
+    pub armour: i16,
+    pub to_hit: i16,
+    /// Number of dice and their sides.
+    pub damage: (u8, u8),
 }
 
 impl ItemType {
@@ -291,9 +339,40 @@ impl Skill {
 pub struct Race {
     pub name: String,
     minimums: [u8; LIMITED_ATTRIBUTES],
+    pub armour: i16,
+    resistances: [i16; RESISTANCES],
+    /// One resistance can't grow beyond a limit: its number, 0 for none, and the limit.
+    pub limit: (u8, i16),
+    /// Chance to be hit and name of each part of the body, places 1 to 7 of the worn items.
+    pub body: [(u8, u8); LAST_BODY_PART],
+    /// The item that stands for its bare hands, claws or bite.
+    pub weapon: i16,
+    /// How much better or worse the race is at each class, in percent; class 1 first.
+    class_percent: [i16; CLASSES],
+    /// The racial power, if created characters have one: its spell, its strength, and a third number `[?]`.
+    pub power: Option<(u8, u8, u8)>,
 }
 
 impl Race {
+    /// The resistance a new character of this class starts with.
+    pub fn starting_resistance(&self, n: usize, class: u8) -> u8 {
+        let value = n.checked_sub(1).and_then(|n| self.resistances.get(n));
+        let value = i32::from(value.copied().unwrap_or(0));
+        let percent = usize::from(class).checked_sub(1);
+        let percent = percent.and_then(|c| self.class_percent.get(c));
+        let percent = i32::from(percent.copied().unwrap_or(0));
+        (value + value * percent / 100).clamp(0, self.highest_resistance(n).into()) as u8
+    }
+
+    pub fn highest_resistance(&self, n: usize) -> u8 {
+        match self.limit {
+            (limited, most) if limited != 0 && usize::from(limited) == n => {
+                most.clamp(0, 100) as u8
+            }
+            _ => 100,
+        }
+    }
+
     /// What a new character starts from in an attribute, before the change for sex. Gaining a level
     /// raises a lower one to this. `None` for an attribute without one, such as Destiny.
     pub fn minimum(&self, attribute: usize) -> Option<u8> {
@@ -359,6 +438,7 @@ impl Tables {
         let items = pack.data("RPGITEMS.DBS")?;
         let spells = pack.data("SPELLDAT.DBS")?;
         let rules = pack.data("GPC.DBS")?;
+        let powers = pack.data("SPELLGRP.DBS")?;
         // The game has a fixed number of items, so any other size means another layout.
         if items.len() != ITEMS * ITEM_SIZE {
             return damaged("RPGITEMS.DBS");
@@ -388,14 +468,12 @@ impl Tables {
                 })
             })?,
             races: table(RACES, "GPC.DBS", |id| {
-                Some(Race {
-                    name: race_names[id].clone(),
-                    minimums: *rules.get(id * RACE_SIZE + 0x02..)?.first_chunk()?,
-                })
+                race(&rules, &powers, id, &race_names[id])
             })?,
             classes: table(CLASSES, "GPC.DBS", |id| class(&rules, id, &class_names[id]))?,
             attributes: names(&texts, "@ATTRIBUTES", ATTRIBUTES)?,
             conditions: names(&texts, "@CONDITIONS", CONDITIONS)?,
+            resistances: names(&texts, "@RESISTANCES", RESISTANCES)?,
             item_kinds: names(&texts, "@ITEMTYPE", 7)?,
             item_classes: names(&texts, "@ITEMCLASSES", 63)?,
             slots: names(&texts, "@EQUIP", crate::record::LAST_WORN)?,
@@ -454,6 +532,16 @@ fn item(record: &[u8], names: &str) -> Option<ItemType> {
         races: races & 0x3FFF,
         classes: u16_at(record, 0x04)?,
         females_only: races & 1 << 14 != 0,
+        critical: flags & 1 != 0,
+        magical: flags & 1 << 1 != 0,
+        stacks_charges: u16_at(record, 0x20)? & 1 << 15 != 0,
+        container: *record.get(0x09)?,
+        attribute: (*record.get(0x10)?, i16_at(record, 0x11)?),
+        resistance: (*record.get(0x13)?, i16_at(record, 0x14)?),
+        skill_bonus: (*record.get(0x16)?, *record.get(0x17)?),
+        armour: i16_at(record, 0x25)?,
+        to_hit: i16_at(record, 0x27)?,
+        damage: (*record.get(0x2B)?, *record.get(0x2C)?),
     })
 }
 
@@ -465,6 +553,34 @@ fn spell(record: &[u8], name: &str) -> Option<Spell> {
         circles: *record.get(0x02..)?.first_chunk()?,
         learnable: u32_at(record, 0x0C)? & SPELL_NOT_LEARNABLE == 0,
     })
+}
+
+fn race(rules: &[u8], powers: &[u8], id: usize, name: &str) -> Option<Race> {
+    let record = rules.get(id * RACE_SIZE..)?;
+    let words = |at: usize, n: usize| i16_at(record, at + 2 * n);
+    let mut race = Race {
+        name: name.to_string(),
+        minimums: *record.get(0x02..)?.first_chunk()?,
+        armour: i16_at(record, 0x00)?,
+        limit: (*record.get(0x5C)?, i16_at(record, 0x5D)?),
+        weapon: i16_at(record, 0x3C)?,
+        ..Race::default()
+    };
+    for (n, value) in race.resistances.iter_mut().enumerate() {
+        *value = words(0x0C, n)?;
+    }
+    for (n, value) in race.class_percent.iter_mut().enumerate() {
+        *value = words(0x3E, n)?;
+    }
+    for (n, (chance, part)) in race.body.iter_mut().enumerate() {
+        (*chance, *part) = (*record.get(0x35 + n)?, *record.get(0x2D + n)?);
+    }
+    // The table has a row for the first races too, but creating a character only looks at it from race 6 on.
+    let spell = *powers.get(id.checked_sub(1)?)?;
+    if id > LAST_RACE_WITHOUT_POWER && spell != 0 {
+        race.power = Some((spell, *powers.get(0x2F + id)?, *powers.get(0x1F + id)?));
+    }
+    Some(race)
 }
 
 fn class(rules: &[u8], id: usize, name: &str) -> Option<Class> {

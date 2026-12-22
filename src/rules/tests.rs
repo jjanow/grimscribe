@@ -16,14 +16,25 @@ pub(crate) fn class_with_steps(steps: [i32; STEPS]) -> Class {
 
 /// The made-up tables as the window gets them.
 pub(crate) fn game_data() -> GameData {
-    GameData(Ok(Fixture::new().read().unwrap()))
+    game_data_with(|_| {})
 }
 
 /// The same with something changed.
 pub(crate) fn game_data_with(change: impl FnOnce(&mut Tables)) -> GameData {
     let mut tables = Fixture::new().read().unwrap();
     change(&mut tables);
-    GameData(Ok(tables))
+    GameData {
+        tables: Ok(tables),
+        portraits: Portraits::default(),
+    }
+}
+
+/// With one grey picture for every number the game has.
+pub(crate) fn with_portraits(data: GameData) -> GameData {
+    GameData {
+        portraits: Portraits::plain(),
+        ..data
+    }
 }
 
 /// The unencoded parts of a data pack.
@@ -32,6 +43,7 @@ struct Fixture {
     items: Vec<u8>,
     spells: Vec<u8>,
     rules: Vec<u8>,
+    powers: Vec<u8>,
 }
 
 fn put(data: &mut [u8], at: usize, bytes: &[u8]) {
@@ -48,6 +60,7 @@ impl Fixture {
             ("@MONSTYPE", CLASSES + 3),
             ("@ATTRIBUTES", ATTRIBUTES),
             ("@CONDITIONS", CONDITIONS),
+            ("@RESISTANCES", RESISTANCES),
             ("@ITEMTYPE", 7),
             ("@ITEMCLASSES", 63),
             ("@EQUIP", 11),
@@ -76,6 +89,11 @@ impl Fixture {
         items[hat + 0x24] = 2;
         items[hat + 0x5B] = 5;
         put(&mut items, hat + 0x65, &[4, 9]);
+        items[hat + 0x09] = 3;
+        put(&mut items, hat + 0x10, &[4, 5, 0, 2, 246, 255, 7, 8]);
+        put(&mut items, hat + 0x20, &(1u16 << 15).to_le_bytes());
+        put(&mut items, hat + 0x25, &[6, 0, 254, 255]);
+        put(&mut items, hat + 0x2B, &[2, 6]);
 
         let mut spells = vec![0; 256 * SPELL_SIZE];
         put(&mut spells, 5 * SPELL_SIZE + 2, &[6, 0, 0, 2, 0, 3, 8]);
@@ -99,6 +117,19 @@ impl Fixture {
         put(&mut rules, class + 0x75, &[10, 0, 8, 7, 6, 5, 4, 3, 2, 1]);
         put(&mut rules, class + 0x87, &[0b01001, 3, 43, 4]);
         put(&mut rules, class + 0xD9, &(1u16 << 14 | 1).to_le_bytes());
+        // Race 14: armour, two resistances with a limit on the second, parts of the body, class percents and a power.
+        let race = 14 * RACE_SIZE;
+        put(&mut rules, race, &22i16.to_le_bytes());
+        put(&mut rules, race + 0x0C, &[30, 0, 50, 0]);
+        put(&mut rules, race + 0x2D, &[1, 2, 3, 4, 5, 6, 7]);
+        put(&mut rules, race + 0x35, &[70, 60, 50, 40, 30, 20, 10]);
+        put(&mut rules, race + 0x3C, &8i16.to_le_bytes());
+        put(&mut rules, race + 0x3E + 2, &(-50i16).to_le_bytes());
+        put(&mut rules, race + 0x5C, &[2, 40, 0]);
+        let mut powers = vec![0; 80];
+        for (at, value) in [(0, 9), (13, 5), (0x1F + 14, 12), (0x2F + 14, 1)] {
+            powers[at] = value;
+        }
         let skill = SKILL_START + 49 * SKILL_SIZE;
         rules[skill + 7] = 3;
         put(&mut rules, skill + 8, &[0, 1, 6]);
@@ -115,6 +146,7 @@ impl Fixture {
             items,
             spells,
             rules,
+            powers,
         }
     }
 
@@ -124,6 +156,7 @@ impl Fixture {
             ("MASTER.TXT", true, text_entry(&self.texts)),
             ("RPGITEMS.DBS", false, xor(&self.items)),
             ("SPELLDAT.DBS", false, xor(&self.spells)),
+            ("SPELLGRP.DBS", false, xor(&self.powers)),
         ])
     }
 
@@ -179,6 +212,16 @@ fn item_fields_and_restrictions() {
         races: 0b101,
         classes: 0b10 | 1 << 14,
         females_only: true,
+        critical: false,
+        magical: false,
+        stacks_charges: true,
+        container: 3,
+        attribute: (4, 5),
+        resistance: (2, -10),
+        skill_bonus: (7, 8),
+        armour: 6,
+        to_hit: -2,
+        damage: (2, 6),
     };
     assert_eq!(*hat, expected);
     assert_eq!(tables.items[8].name, "Kick");
@@ -206,6 +249,14 @@ fn class_race_and_skill_rules() {
     let race = &tables.races[14];
     let least = [0, 1, 10, 11].map(|attribute| race.minimum(attribute));
     assert_eq!(least, [None, Some(1), Some(10), None]);
+    assert_eq!((race.armour, race.weapon), (22, 8));
+    assert_eq!((race.body[0], race.body[6]), ((70, 1), (10, 7)));
+    // The second resistance has a limit of 40; class 2 halves both.
+    let start = |class| [0, 1, 2, 3, 17].map(|n| race.starting_resistance(n, class));
+    assert_eq!(start(1), [0, 30, 40, 0, 0]);
+    assert_eq!(start(2), [0, 15, 25, 0, 0]);
+    assert_eq!(race.power, Some((5, 1, 12)));
+    assert_eq!(tables.races[1].power, None, "only later races have one");
     let class = &tables.classes[2];
     assert_eq!(class.name, "MONSTYPE 2");
     let least = [1, 2, 10, 11].map(|attribute| class.minimum(attribute));
@@ -256,12 +307,13 @@ fn spells_come_from_the_lowest_circle_in_a_book_of_the_class() {
 #[test]
 fn a_shrunken_pack_is_an_error() {
     type Change = fn(&mut Fixture);
-    let changes: [Change; 6] = [
+    let changes: [Change; 7] = [
         |f| f.items.truncate(ITEMS * ITEM_SIZE - 1),
         |f| f.items.extend([0; ITEM_SIZE]),
         |f| f.spells.truncate(100 * SPELL_SIZE),
         |f| f.rules.truncate(STEP_START),
         |f| f.rules.clear(),
+        |f| f.powers.truncate(40),
         |f| f.texts[2].truncate(SKILLS),
     ];
     for (n, change) in changes.iter().enumerate() {
@@ -280,7 +332,7 @@ fn a_shrunken_pack_is_an_error() {
 #[test]
 fn wrong_bytes_in_the_pack_never_panic() {
     let file = Fixture::new().file();
-    let texts = file.len() - 256 * SPELL_SIZE - ITEMS * ITEM_SIZE;
+    let texts = file.len() - Fixture::new().powers.len() - 256 * SPELL_SIZE - ITEMS * ITEM_SIZE;
     let texts = texts - text_entry(&Fixture::new().texts).len();
     for at in (0..0x130).chain(texts..texts + 100) {
         for value in [0x00, 0x7F, 0xFF] {
@@ -293,14 +345,17 @@ fn wrong_bytes_in_the_pack_never_panic() {
 
 #[test]
 fn labels_fall_back_to_numbers() {
-    let data = GameData(Fixture::new().read().map_err(|_| Problem::NoPack));
+    let data = game_data();
     assert_eq!(data.problem(), None);
     assert_eq!(data.item_label(7), "\"Pointy\"");
     assert_eq!(data.item_label(9), "Item 9", "an empty name");
     assert_eq!(data.item_label(5000), "Item 5000");
     assert_eq!(data.condition_label(0), "Condition 0");
 
-    let none = GameData(Err(Problem::NoPack));
+    let none = GameData {
+        tables: Err(Problem::NoPack),
+        ..GameData::none()
+    };
     assert!(none.tables().is_none());
     let labels = [
         none.item_label(1),

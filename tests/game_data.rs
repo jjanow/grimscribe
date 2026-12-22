@@ -5,7 +5,11 @@
 
 use std::path::Path;
 
+use grimscribe::document::{Document, Kind};
+use grimscribe::gear;
 use grimscribe::paths::{self, Roots};
+use grimscribe::race;
+use grimscribe::record::RecordMut;
 use grimscribe::rules::{self, GameData};
 
 /// The item class of spellbooks.
@@ -77,4 +81,62 @@ fn a_real_install_has_names_and_rules() {
     for race in &tables.races[1..] {
         assert!((1..=10).all(|a| race.minimum(a).is_some_and(|m| (10..=100).contains(&m))));
     }
+}
+
+/// The game stores what it added up for worn items and what it set for the race. Doing both again must give the same
+/// record, or the rules here aren't the game's. Needs `GRIMOIRE_SAVES` as well.
+#[test]
+fn worn_items_and_races_add_up_as_in_real_files() {
+    let (Some(game), Some(saves)) = (
+        std::env::var_os("GRIMOIRE_GAME"),
+        std::env::var_os("GRIMOIRE_SAVES"),
+    ) else {
+        eprintln!("skipped: GRIMOIRE_GAME or GRIMOIRE_SAVES is not set");
+        return;
+    };
+    let folder = paths::open_folder(&Roots::default(), Path::new(&game)).unwrap();
+    let data = GameData::load(&folder);
+    let tables = data.tables().unwrap();
+    assert!((1..=40).all(|n| {
+        [1, 2]
+            .iter()
+            .all(|&sex| data.portraits().picture(sex, n).is_some())
+    }));
+    assert!((1..=33).all(|n| data.portraits().npc_picture(n).is_some()));
+
+    let (mut people, mut races) = (0, 0);
+    for entry in std::fs::read_dir(&saves).unwrap().flatten() {
+        let path = entry.path();
+        let kind = match path.extension().and_then(|e| e.to_str()) {
+            Some("SVG") => Kind::Save,
+            Some("LIB") => Kind::Library,
+            _ => continue,
+        };
+        let file = Document::open(kind, std::fs::read(&path).unwrap()).unwrap();
+        for (n, r) in file.characters() {
+            let mut bytes = *r.bytes();
+            let mut again = RecordMut::new(&mut bytes).unwrap();
+            gear::recompute(&mut again, Some(tables)).unwrap();
+            // Creating a character ends with its load limit written where the weight goes. The first change of its
+            // equipment puts that right.
+            if kind == Kind::Library {
+                again.set_load(r.load());
+            }
+            let changed = |bytes: &[u8]| -> Vec<String> {
+                (0..bytes.len())
+                    .filter(|&at| bytes[at] != r.bytes()[at])
+                    .map(|at| format!("{at:#05x}: {} to {}", r.bytes()[at], bytes[at]))
+                    .collect()
+            };
+            assert_eq!(changed(&bytes), [""; 0], "{} {n} worn", path.display());
+            people += 1;
+            if r.npc_number() == 0 {
+                let same = race::change(&r, tables, r.race()).unwrap();
+                assert_eq!(changed(&same), [""; 0], "{} {n} race", path.display());
+                races += 1;
+            }
+        }
+    }
+    eprintln!("{people} characters, {races} races");
+    assert!(people > 0 && races > 0);
 }

@@ -4,16 +4,16 @@ use eframe::egui::{self, RichText, Ui};
 
 use super::style::{accent, card, main_button, named, note, number};
 use super::{Change, TabState};
+use crate::document::Document;
 use crate::edit::{self, SKILL};
 use crate::record::{LAST_SKILL, Record};
 use crate::rules::{GameData, Skill, Tables};
-use crate::save::Save;
 
 const CATEGORIES: [&str; 4] = ["", "Martial", "Physical", "Mental"];
 
 pub fn show(
     ui: &mut Ui,
-    save: &Save,
+    save: &Document,
     r: &Record<'_>,
     names: &GameData,
     state: &mut TabState,

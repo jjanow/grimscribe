@@ -16,7 +16,23 @@ fn typed(r: &Record<'_>, f: &Field) -> Option<i64> {
             0x02E => r.level().into(),
             0x02F => r.times_raised().into(),
             0x030 => r.days_dead().into(),
+            0x037 => r.natural_armour().into(),
+            0x038 => r.class_armour().into(),
+            0x039 => r.condition_armour().into(),
+            0x03A => r.item_armour().into(),
+            0x03E => r.condition_to_hit().into(),
+            0x03F => r.item_to_hit().into(),
+            0x2D1 => r.natural_weapon().id.into(),
+            0x2D3 => r.natural_weapon().charges.into(),
+            0x2D4 => r.natural_weapon().quantity.into(),
+            0x2D5 => r.natural_weapon().flags.into(),
             0x3EC => r.portrait().into(),
+            0x3ED => r.power().into(),
+            0x3EE => r.power_other().into(),
+            0x3EF => r.power_strength().into(),
+            0x3FE => r.starting_age().into(),
+            0x400 => r.oldest_age().into(),
+            0x410 => r.library_number().into(),
             0x3F7 => r.npc_number().into(),
             0x3F8 => r.spells_to_learn().into(),
             0x402 => r.old_age().into(),
@@ -48,6 +64,16 @@ fn typed(r: &Record<'_>, f: &Field) -> Option<i64> {
                 _ => return None,
             }
         }
+        Group::Resistances => {
+            let x = r.resistance(n)?;
+            match f.part {
+                "base" => x.base.into(),
+                "from items" => x.item_bonus.into(),
+                "from spells" => x.magic.into(),
+                "percent" => x.percent.into(),
+                _ => return None,
+            }
+        }
         Group::Skills => {
             let s = r.skill(n)?;
             match f.part {
@@ -62,9 +88,9 @@ fn typed(r: &Record<'_>, f: &Field) -> Option<i64> {
         Group::Worn => {
             let (item, extra) = (r.worn(n)?, r.worn_extra(n)?);
             match f.part {
-                "extra byte 1" => extra[0].into(),
-                "extra byte 2" => extra[1].into(),
-                "extra byte 4" => extra[3].into(),
+                "chance to be hit there" => extra[0].into(),
+                "name of the body part" => extra[1].into(),
+                "armour from the race" => extra[3].into(),
                 "item" => item.id.into(),
                 "charges" => item.charges.into(),
                 "quantity" => item.quantity.into(),

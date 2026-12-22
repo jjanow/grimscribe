@@ -4,9 +4,9 @@ use eframe::egui::{self, RichText, TextEdit, Ui};
 
 use super::style::{accent, card, main_button, note, warning};
 use super::{Change, TabState};
+use crate::document::Document;
 use crate::record::{LAST_SPELL, Record};
 use crate::rules::{Class, GameData, Spell, Tables};
-use crate::save::Save;
 use crate::spells::{self, LAST_SCHOOL, Offer};
 
 /// What is typed or chosen in this tab but not part of the save.
@@ -18,7 +18,7 @@ pub struct State {
 
 pub fn show(
     ui: &mut Ui,
-    save: &Save,
+    save: &Document,
     r: &Record<'_>,
     names: &GameData,
     state: &mut TabState,
