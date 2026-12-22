@@ -3,7 +3,10 @@
 //!   savetool show FILE
 //!   savetool diff A B            changed byte ranges, named where the layout is known
 //!   savetool set FILE KEY=VALUE...
-//!   savetool force-set ...       the same without the check that the game is closed
+//!   savetool profession FILE CHARACTER CLASS FOLDER [keep]
+//!                                change profession as the game does it, or keeping the level; the rules are read
+//!                                from the game in FOLDER, CHARACTER counts from 0
+//!   savetool force-set ..., force-profession ...   the same without the check that the game is closed
 //!   savetool names FOLDER KIND NUMBER...   names from the game's files; KIND is item, spell, skill, race or class
 //!   savetool game                is the game running?
 //!
@@ -17,6 +20,7 @@ use std::time::SystemTime;
 
 use grimscribe::backup::{self, GameState, SafeWriter};
 use grimscribe::paths::{self, Roots};
+use grimscribe::profession::{self, Way};
 use grimscribe::record::{
     Item, LAST_ATTRIBUTE, LAST_CONDITION, LAST_SKILL, LAST_SPELL, LAST_WORN, RECORD_SIZE, Record,
 };
@@ -40,12 +44,18 @@ fn main() -> ExitCode {
         ["force-set", file, ref edits @ ..] if !edits.is_empty() => {
             set(file, edits, || GameState::NotRunning)
         }
+        ["profession", file, who, class, folder, ref way @ ..] => {
+            profession(file, [who, class, folder], way, backup::game_state)
+        }
+        ["force-profession", file, who, class, folder, ref way @ ..] => {
+            profession(file, [who, class, folder], way, || GameState::NotRunning)
+        }
         ["names", folder, kind, ref numbers @ ..] => names(folder, kind, numbers),
         ["game"] => {
             println!("{:?}", backup::game_state());
             Ok(())
         }
-        _ => Err("usage: savetool show FILE | diff A B | set FILE KEY=VALUE... | names FOLDER KIND NUMBER... | game".into()),
+        _ => Err("usage: savetool show FILE | diff A B | set FILE KEY=VALUE... | profession FILE CHARACTER CLASS FOLDER [keep] | names FOLDER KIND NUMBER... | game".into()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,
@@ -231,13 +241,62 @@ fn diff(a: &str, b: &str) -> Res<()> {
 }
 
 fn set(file: &str, edits: &[&str], game: fn() -> GameState) -> Res<()> {
+    rewrite(file, game, |save| {
+        for edit in edits {
+            let (key, value) = edit.split_once('=').ok_or("an edit is KEY=VALUE")?;
+            apply(save, key, value).map_err(|e| format!("{edit}: {e}"))?;
+        }
+        Ok(())
+    })
+}
+
+fn profession(
+    file: &str,
+    [who, class, folder]: [&str; 3],
+    way: &[&str],
+    game: fn() -> GameState,
+) -> Res<()> {
+    let way = match way {
+        [] => Way::Game,
+        ["keep"] => Way::Keep,
+        _ => return Err("the way is keep or left out".into()),
+    };
+    let data = GameData::load(&paths::open_folder(&Roots::default(), Path::new(folder))?);
+    let Some(tables) = data.tables() else {
+        let why = data.problem().map(|p| p.to_string());
+        return Err(why.unwrap_or_default().into());
+    };
+    let (who, class) = (who.parse()?, class.parse()?);
+    rewrite(file, game, |save| {
+        let mut r = save.character_mut(who).map_err(|e| e.to_string())?;
+        if r.view().is_empty() {
+            return Err("nobody has this place".into());
+        }
+        let after = profession::change(&r.view(), tables, way, class).map_err(|e| e.to_string())?;
+        let after = Record::new(&after).ok_or("not a record")?;
+        let differences = profession::differences(&r.view(), &after);
+        for d in &differences {
+            println!(
+                "+{:#05x} {}: {} -> {}",
+                d.field.offset,
+                d.field.label(&data),
+                d.before,
+                d.after
+            );
+        }
+        Ok(profession::apply(&mut r, &differences).map_err(|e| e.to_string())?)
+    })
+}
+
+fn rewrite(
+    file: &str,
+    game: fn() -> GameState,
+    edit: impl FnOnce(&mut Save) -> Res<()>,
+) -> Res<()> {
     let path = Path::new(file);
     let opened = backup::open(path).map_err(|e| e.message)?;
     let mut save = Save::open(opened.bytes.clone()).map_err(|e| e.to_string())?;
-    for edit in edits {
-        let (key, value) = edit.split_once('=').ok_or("an edit is KEY=VALUE")?;
-        apply(&mut save, key, value).map_err(|e| format!("{edit}: {e}"))?;
-    }
+    edit(&mut save)?;
     let bytes = save.to_bytes().map_err(|e| e.to_string())?;
     let backups = path
         .parent()
