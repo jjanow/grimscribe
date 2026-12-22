@@ -49,7 +49,10 @@ pub fn show(
     let class = spells::class_of(tables, r);
     card(ui, "Casting", |ui| match class {
         Some(class) => casting(ui, r, names, tables, class),
-        None => warning(ui, "The character's class is none of the game's."),
+        None => warning(
+            ui,
+            "The game has no class with this character's class number. The Advanced tab can change it.",
+        ),
     });
     card(ui, "Known spells", |ui| {
         ui.horizontal(|ui| {
@@ -62,7 +65,11 @@ pub fn show(
             .labelled_by(label.id);
             ui.checkbox(&mut state.only_known, "Only known spells");
         });
-        note(ui, "Tick a spell to learn it, clear it to forget it.");
+        note(
+            ui,
+            "Tick a spell to learn it, clear it to forget it. Learning a whole school is offered while nothing is \
+             searched for or left out.",
+        );
         let mut any = false;
         for school in 1..=LAST_SCHOOL {
             any |= school_list(ui, r, tables, class, school, state, on, changes);
@@ -94,8 +101,8 @@ fn casting(ui: &mut Ui, r: &Record<'_>, names: &GameData, tables: &Tables, class
         note(
             ui,
             format!(
-                "The circle is the highest one the game offers this class at level-ups by now. It goes up by one with \
-                 each level and counts for the class's own books: {}.",
+                "Level-ups offer spells up to the character's circle, from the class's own books: {}. Each level adds a \
+                 circle.",
                 books.join(", ")
             ),
         );
@@ -171,7 +178,7 @@ fn school_list(
                 .striped(true)
                 .spacing([18.0, 6.0])
                 .show(ui, |ui| {
-                    for title in ["Spell", "Circle", "Magic", "Books and circles", ""] {
+                    for title in ["Spell", "Circle", "Magic per power", "Books and circles", ""] {
                         ui.label(RichText::new(title).small().weak());
                     }
                     ui.end_row();
@@ -233,8 +240,8 @@ fn learn_all(
             ui,
             match ids.len() {
                 0 => "Nothing left to learn there.".into(),
-                1 => "1 spell of the class's books.".into(),
-                n => format!("{n} spells of the class's books."),
+                1 => "1 spell to learn.".into(),
+                n => format!("{n} spells to learn."),
             },
         );
         if button.clicked() {
@@ -264,7 +271,7 @@ fn remarks(ui: &mut Ui, r: &Record<'_>, class: Option<&Class>, spell: &Spell) {
             Some(Offer::Never) => note(ui, "never offered at level-ups"),
         }
         if !spells::has_magic_for(r, spell) {
-            let text = "needs more magic than the character has";
+            let text = "costs more than the character's full magic";
             ui.label(RichText::new(text).small().color(accent(ui)));
         }
     });
