@@ -29,5 +29,6 @@ Standing rules. Add one only when it changes how later work is done.
 - Each stage ends with a check in the real game on a scratch copy, never on the user's own install or saves.
 
 ## Releases
+- Nothing is released, and no CI run is started (trial runs included), until every stage is done (user, s5).
 - Built by CI from a version tag only, after the user's go, with hand-written notes. Download names never change after
   the first release, because the updater looks for them.

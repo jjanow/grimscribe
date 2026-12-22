@@ -2,8 +2,11 @@
 //! through [`Env`], so tests can drive it without a display, a game or a network.
 
 mod advanced;
+mod health;
+mod profession;
 mod saves;
 mod skills;
+mod spells;
 mod stats;
 mod style;
 mod updates;
@@ -88,14 +91,21 @@ impl GameWatch {
 enum Tab {
     Stats,
     Skills,
+    Spells,
+    Profession,
+    Health,
     Advanced,
 }
 
 type Edit = Box<dyn FnOnce(&mut RecordMut<'_>) -> Result<(), FieldError>>;
+type PartyEdit = Box<dyn Fn(&mut RecordMut<'_>) -> Result<(), FieldError>>;
 
 /// What a tab wants done. Tabs only read the save; the changes are made after they are drawn.
 enum Change {
     Edit(Edit),
+    /// The same edit for everybody in the party.
+    #[expect(dead_code, reason = "for the Health tab")]
+    Party(PartyEdit),
     Gold(i32),
     /// Input that wasn't taken, as a message.
     Refused(String),
@@ -123,6 +133,9 @@ struct TabState {
     new_skill: usize,
     new_base: i8,
     find: String,
+    spells: spells::State,
+    profession: profession::State,
+    health: health::State,
 }
 
 /// Something that would drop unsaved changes, waiting for a yes.
@@ -206,6 +219,9 @@ impl App {
                 new_skill: 0,
                 new_base: 1,
                 find: String::new(),
+                spells: Default::default(),
+                profession: Default::default(),
+                health: Default::default(),
             },
             backups: None,
             pending: None,
@@ -337,6 +353,17 @@ impl App {
             let done = match change {
                 Change::Gold(gold) => session.save_mut().set_gold(gold).map_err(|e| e.to_string()),
                 Change::Refused(why) => Err(why),
+                Change::Party(edit) => (0..PARTY_SIZE).try_for_each(|n| {
+                    let there = session.save().character(n).is_some_and(|r| !r.is_empty());
+                    if !there {
+                        return Ok(());
+                    }
+                    let mut r = session
+                        .save_mut()
+                        .character_mut(n)
+                        .map_err(|e| e.to_string())?;
+                    edit(&mut r).map_err(|e| e.to_string())
+                }),
                 Change::Edit(edit) => match session.save_mut().character_mut(self.who) {
                     Ok(mut r) => edit(&mut r).map_err(|e| e.to_string()),
                     Err(e) => Err(e.to_string()),
@@ -516,6 +543,9 @@ impl App {
             for (tab, name) in [
                 (Tab::Stats, "Stats"),
                 (Tab::Skills, "Skills"),
+                (Tab::Spells, "Spells"),
+                (Tab::Profession, "Profession"),
+                (Tab::Health, "Health"),
                 (Tab::Advanced, "Advanced"),
             ] {
                 ui.selectable_value(&mut self.tab, tab, name);
@@ -529,6 +559,9 @@ impl App {
                 let show = match self.tab {
                     Tab::Stats => stats::show,
                     Tab::Skills => skills::show,
+                    Tab::Spells => spells::show,
+                    Tab::Profession => profession::show,
+                    Tab::Health => health::show,
                     Tab::Advanced => advanced::show,
                 };
                 egui::ScrollArea::vertical()
