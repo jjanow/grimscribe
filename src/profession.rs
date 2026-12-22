@@ -47,7 +47,7 @@ impl fmt::Display for Refused {
             Self::HeldBefore => "The character has held this profession before.",
             Self::AttributesTooLow => "The character's attributes are too low for this profession.",
             Self::OutOfReach => {
-                "The experience for the next level doesn't fit this profession's steps."
+                "The save's experience for the next level can't be converted to other steps."
             }
         })
     }
@@ -114,7 +114,7 @@ pub fn change(
 
 /// The game's routine, 0x5F5020 in 3.0.0.0-R, in its order. Everything it doesn't write stays: hitpoints and the
 /// other maximums, spells, points left, crafts, worn items and experience. Left out are its Destiny bug and the
-/// marks at 0x01C that tell the screen what to draw again.
+/// marks at 0x01C that tell the party panel what to draw again, which the panel clears once it has.
 fn as_the_game(
     r: &mut RecordMut<'_>,
     tables: &Tables,

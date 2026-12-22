@@ -127,6 +127,16 @@ fn change(
     if way == Way::Game {
         needs(ui, r, tables, names);
     }
+    let unfit: Vec<String> = (1..=CLASSES as u8)
+        .filter(|&class| result(class) == Err(Refused::OutOfReach))
+        .map(|class| names.class_label(class.into()))
+        .collect();
+    if !unfit.is_empty() {
+        note(
+            ui,
+            format!("Not offered: {}. {}", unfit.join(", "), Refused::OutOfReach),
+        );
+    }
     if offered.is_empty() {
         note(
             ui,

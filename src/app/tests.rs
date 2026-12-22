@@ -535,6 +535,19 @@ fn a_profession_is_just_changed() {
 }
 
 #[test]
+fn a_threshold_that_cant_be_converted_is_explained() {
+    let mut w = Window::new("threshold", true);
+    w.click_button("Slot 1");
+    w.click_button("Advanced");
+    w.click("General (21)");
+    w.number("Experience for the next level", "10");
+    w.click_button("Profession");
+    w.click("Just change it");
+    assert!(w.sees("can't be converted to other steps"));
+    assert!(w.sees("There is no profession the character can change to"));
+}
+
+#[test]
 fn a_profession_out_of_reach_says_why() {
     let mut w = Window::new("reach", true);
     w.click_button("Slot 1");
