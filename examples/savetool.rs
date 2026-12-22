@@ -3,7 +3,9 @@
 //!   savetool show FILE
 //!   savetool diff A B            changed byte ranges, named where the layout is known
 //!   savetool set FILE KEY=VALUE...
-//!   savetool force-set ...       the same without the check that the game is closed
+//!   savetool heal FILE WHAT...    bars, ailments, revive or everything, for the party (`everything`) or one
+//!                                character (`2.revive`), or one condition (`2.clear.17`)
+//!   savetool force-set ..., force-heal ...   the same without the check that the game is closed
 //!   savetool names FOLDER KIND NUMBER...   names from the game's files; KIND is item, spell, skill, race or class
 //!   savetool game                is the game running?
 //!
@@ -16,6 +18,7 @@ use std::process::ExitCode;
 use std::time::SystemTime;
 
 use grimscribe::backup::{self, GameState, SafeWriter};
+use grimscribe::heal;
 use grimscribe::paths::{self, Roots};
 use grimscribe::record::{
     Item, LAST_ATTRIBUTE, LAST_CONDITION, LAST_SKILL, LAST_SPELL, LAST_WORN, RECORD_SIZE, Record,
@@ -40,12 +43,18 @@ fn main() -> ExitCode {
         ["force-set", file, ref edits @ ..] if !edits.is_empty() => {
             set(file, edits, || GameState::NotRunning)
         }
+        ["heal", file, ref what @ ..] if !what.is_empty() => {
+            heal(file, what, backup::game_state)
+        }
+        ["force-heal", file, ref what @ ..] if !what.is_empty() => {
+            heal(file, what, || GameState::NotRunning)
+        }
         ["names", folder, kind, ref numbers @ ..] => names(folder, kind, numbers),
         ["game"] => {
             println!("{:?}", backup::game_state());
             Ok(())
         }
-        _ => Err("usage: savetool show FILE | diff A B | set FILE KEY=VALUE... | names FOLDER KIND NUMBER... | game".into()),
+        _ => Err("usage: savetool show FILE | diff A B | set FILE KEY=VALUE... | heal FILE WHAT... | names FOLDER KIND NUMBER... | game".into()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,
@@ -231,13 +240,51 @@ fn diff(a: &str, b: &str) -> Res<()> {
 }
 
 fn set(file: &str, edits: &[&str], game: fn() -> GameState) -> Res<()> {
+    write(file, game, |save| {
+        for edit in edits {
+            let (key, value) = edit.split_once('=').ok_or("an edit is KEY=VALUE")?;
+            apply(save, key, value).map_err(|e| format!("{edit}: {e}"))?;
+        }
+        Ok(())
+    })
+}
+
+/// The Health tab's edits.
+fn heal(file: &str, what: &[&str], game: fn() -> GameState) -> Res<()> {
+    write(file, game, |save| {
+        for text in what {
+            let (who, action) = match text.split_once('.') {
+                Some((n, action)) => {
+                    let n: usize = n.parse()?;
+                    (n..n + 1, action)
+                }
+                None => (0..PARTY_SIZE, *text),
+            };
+            for n in who {
+                if save.character(n).is_none_or(|r| r.is_empty()) {
+                    continue;
+                }
+                let mut r = save.character_mut(n).map_err(|e| e.to_string())?;
+                match action.split_once('.') {
+                    Some(("clear", c)) => heal::clear(&mut r, c.parse()?),
+                    None if action == "bars" => heal::fill_all(&mut r),
+                    None if action == "ailments" => heal::clear_all(&mut r),
+                    None if action == "revive" => heal::revive(&mut r),
+                    None if action == "everything" => heal::everything(&mut r),
+                    _ => return Err(format!("{text}: unknown").into()),
+                }
+                .map_err(|e| format!("{text}: {e}"))?;
+            }
+        }
+        Ok(())
+    })
+}
+
+fn write(file: &str, game: fn() -> GameState, edit: impl FnOnce(&mut Save) -> Res<()>) -> Res<()> {
     let path = Path::new(file);
     let opened = backup::open(path).map_err(|e| e.message)?;
     let mut save = Save::open(opened.bytes.clone()).map_err(|e| e.to_string())?;
-    for edit in edits {
-        let (key, value) = edit.split_once('=').ok_or("an edit is KEY=VALUE")?;
-        apply(&mut save, key, value).map_err(|e| format!("{edit}: {e}"))?;
-    }
+    edit(&mut save)?;
     let bytes = save.to_bytes().map_err(|e| e.to_string())?;
     let backups = path
         .parent()
