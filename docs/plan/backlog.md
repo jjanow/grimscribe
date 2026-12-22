@@ -20,21 +20,16 @@ One crate. The file layer knows nothing about the window, so it is fully testabl
 
 ## Stage 1: the file layer
 
-**1.2 Save codec.** Open a save, verify it, edit bytes, write it back.
-- Verify in this order, with a plain message for each failure: size, version text, length, checksum, container list in
-  bounds, map-change list ending exactly at the end of the file. A wrong size or version is refused; any later failure
-  opens the file read-only, so a valid but unusual save can still be looked at and reported.
-- `record.rs`: getters and setters for every field in docs/format.md marked real or notes. A setter touches only its own bytes.
-- Header fields (comment, party name, date) for the save list.
-- Tests on fixtures built in code: open and write unchanged gives identical bytes; each setter changes only its own
-  bytes plus checksum; every kind of damage is refused; mod page records survive. With `GRIMOIRE_SAVES` set, the same
-  round trip on copies of real files.
-- Done when: all of that passes, on real saves too.
-- Also done only when it holds on saves with filled bags, the mods' extra pages, a recruited NPC, a dead character and a
-  dismissed one. The map-change encoding fits only two saves so far, and both had empty bags.
+**1.2 Save codec: the last check.** The code is finished (done.md 1.2). Open only because the two real saves here don't
+cover every case.
+- Done when: the `GRIMOIRE_SAVES` tests pass on real saves with filled bags, the mods' extra pages, a dead character and a
+  dismissed one. Make those saves in the game during 1.6. A recruited NPC is already covered.
+- Risk: the map-change encoding fits only two saves so far. If it is wrong, a good save opens read-only; it can't be damaged.
 
-**1.6 Prove it in the game.** Comes straight after 1.2, because its answers can change the tabs. A small test program
+**1.6 Prove it in the game.** Comes next, because its answers can change the tabs. A small test program
 does the edits; no window is needed.
+- While the game runs there, `backup::game_state()` must say `Running`: so far it was only tried on a stand-in process.
+  Try it with a Flatpak Steam too, whose processes run in a sandbox.
 - On a scratch copy of the game with its own Wine prefix and private display: change one of each field kind (name,
   attribute, hitpoint maximum, experience, skill, gold), load the save, compare the character sheet, save again in the
   game, reopen and compare.
@@ -43,23 +38,6 @@ does the edits; no window is needed.
   be, and which characters? Does the game load a file with a wrong checksum or length? Which unknown header bytes change
   on a re-save? What does a recruited NPC keep?
 - Done when: every field shows as edited and survives the game's own re-save. Results go into docs/format.md.
-
-**1.3 Find the game and its saves.** Saves sit in the game folder, so finding the install finds both.
-- Steam libraries on Windows, Linux (native, Flatpak, Snap) and in macOS bottles; GOG through the registry, common
-  folders, Heroic and Wine bottles; a chosen folder is remembered.
-- A folder counts when it holds `Grimoire.exe` and `BUNDLE-Z.RSF`. A folder with only `.SVG` files opens too, without
-  names.
-- Watch for Windows redirecting writes under `Program Files` (VirtualStore) `[?]`: look there as well if it occurs.
-- Done when: tests with made-up folder trees pass and the real install here is found.
-
-**1.4 Safe writing.** Underkeeper's rules, kept.
-- Timestamped backup in the program's own data folder, then a temporary file next to the save, flushed and renamed
-  over it. Then read back and verify.
-- Refuse while `Grimoire.exe` runs (also under Proton and Wine), and when the file changed since it was opened.
-- The editor never creates or renames a slot. A quick save has no file of its own: the game writes it to the last slot used.
-- Steam Cloud: no cloud folder exists for the game on the one install checked. Confirm before the README says so.
-- Case matters on Linux: match `001.SVG` in any case, write back under the name found.
-- Done when: tests cover the backup, a failed write leaving the original whole, and the changed-on-disk refusal.
 
 **1.5 Names and tables.** Read-only access to the player's data pack.
 - Port the pack reader; decode the text groups for items, spells, skills, races, classes, attributes and conditions.
@@ -73,6 +51,8 @@ does the edits; no window is needed.
 **2.1 Window.** Underkeeper's layout: saves on the left (slot, comment, party name, date, characters), the
 party across the top, tabs in the middle, status and Save / Revert / Backups at the bottom. Dark, light or system
 theme. Unsaved changes ask before being dropped. Recruited NPCs are labelled.
+- From 1.4: nothing prunes backups, and a write that fails after its backup leaves that backup behind. A slot whose file
+  is gone still lists its backups, but they can't be restored, because the editor never creates a slot: say so.
 - Done when: open, edit, save, revert and switching saves work on fixture files, checked by screenshots on a private
   display.
 

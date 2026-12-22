@@ -558,8 +558,20 @@ fn a_failed_settings_write_leaves_nothing_behind() {
     // A folder in the file's place makes the final rename fail.
     let file = roots.settings_file().unwrap();
     fs::create_dir_all(file.join("x")).unwrap();
-    assert!(remember_folder(&roots, &t.at("g")).is_err());
+    assert!(write_settings(&file, Map::new()).is_err());
     assert_eq!(entries(file.parent().unwrap()), [file]);
+}
+
+#[test]
+fn settings_that_cannot_be_read_are_not_replaced() {
+    let t = Tree::new();
+    let roots = t.roots();
+    // A folder in the file's place can't be read, whoever runs the test.
+    let file = roots.settings_file().unwrap();
+    fs::create_dir_all(&file).unwrap();
+    assert_eq!(remembered_folder(&roots), None);
+    assert!(remember_folder(&roots, &t.at("g")).is_err());
+    assert!(file.is_dir());
 }
 
 #[test]

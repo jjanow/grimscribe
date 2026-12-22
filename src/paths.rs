@@ -582,13 +582,14 @@ fn wrapper_name(path: &Path) -> &'static str {
 /// The folder the user chose last. A missing or damaged settings file just means there is none; the
 /// folder itself may be gone, which [`startup_folder`] checks.
 pub fn remembered_folder(roots: &Roots) -> Option<PathBuf> {
-    let settings = read_settings(&roots.settings_file()?);
+    let settings = read_settings(&roots.settings_file()?).ok()?;
     let dir = PathBuf::from(settings.get(FOLDER_KEY)?.as_str()?);
     dir.is_absolute().then_some(dir)
 }
 
 /// Remembers `dir` for the next start. Everything else in the settings file is kept; a file that
-/// isn't valid settings is replaced.
+/// isn't valid settings is replaced. One that is there but can't be read is an error, not a reason to
+/// replace it.
 pub fn remember_folder(roots: &Roots, dir: &Path) -> io::Result<()> {
     let file = roots
         .settings_file()
@@ -596,15 +597,17 @@ pub fn remember_folder(roots: &Roots, dir: &Path) -> io::Result<()> {
     let dir = dir.to_str().ok_or_else(|| {
         io::Error::other("the folder's name isn't valid Unicode, so it can't be remembered")
     })?;
-    let mut settings = read_settings(&file);
+    let mut settings = read_settings(&file)?;
     settings.insert(FOLDER_KEY.into(), dir.into());
     write_settings(&file, settings)
 }
 
-fn read_settings(file: &Path) -> Map<String, Value> {
-    match read_text(file).map(|text| serde_json::from_str(&text)) {
-        Some(Ok(Value::Object(settings))) => settings,
-        _ => Map::new(),
+/// The settings; empty if the file is missing or damaged.
+fn read_settings(file: &Path) -> io::Result<Map<String, Value>> {
+    match fs::read(file) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(e) => Err(e),
     }
 }
 

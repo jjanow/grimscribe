@@ -33,7 +33,10 @@ The game was not found to check the checksum or length when loading. The editor 
 | 0x0000 | 8 character records of 0x43C bytes | real |
 | 0x48F0 | 100 party item slots of 8 bytes | real |
 | 0x8BE2 | one bit per item type: quest-critical | notes |
-| 0xA389 | party gold, 4 bytes | value plausible, not compared with the game's screen |
+| 0xA389 | party gold, 4 bytes, signed | value plausible, not compared with the game's screen |
+
+Dismissed characters: 8 records of 0x43C bytes at file offset 0x13018, in use when flag bit 1 is set (notes; not in
+`save.rs` yet).
 
 ### Item record (8 bytes)
 
@@ -42,6 +45,10 @@ bits 26 to 31 the bag it sits in (container list only). With grimoire-mods, bits
 and container records with bits 28 to 31 all set are its extra inventory pages: keep them untouched.
 
 ## Character record (0x43C bytes)
+
+Widths and signs were read from the game's code in s2. Fields are 1 byte unless the table says otherwise. Signed: skill
+base and bonuses, the attributes' item bonus, and the points left (0x3F8, 0x414 to 0x41C). Unsigned: attribute
+base and percents, experience. Conditions are read as signed, not checked in the code `[?]`.
 
 | Offset | What | Evidence |
 | --- | --- | --- |
@@ -55,15 +62,15 @@ and container records with bits 28 to 31 all set are its extra inventory pages: 
 | 0x040 + 11n | condition n: 2-byte current, minimum, maximum, then timer bytes. 1 hitpoints, 2 spirit, 3 vitality, 4 magic, 5 and up are ailments | real for 1 to 4 |
 | 0x195 + 4n | attribute n, 1 to 11: base, two percent modifiers, item bonus. Order: INT WIS WIL STR CON SPE AGI FEL DEV MET DES | real |
 | 0x209 + 4n | skill n, 0 to 49 (0 = racial power): base, item bonus, other bonus, flags (bits 0 and 1 category, 0 = unknown; 2 to 6 training points; 7 improved) | real |
-| 0x2DD + 12n | worn item n, 0 to 10: item record, then 4 more bytes | real |
+| 0x2DD + 12n | worn item n, 0 to 10: item record, then 4 more bytes `[?]`. The last one (10, ammunition) has no extra bytes: the known spells start there | real |
 | 0x35D | known spells, one bit per spell id: bit `id & 7` of byte `id >> 3`, ids 1 to 199 | bits present, ids not checked |
 | 0x3EC | portrait number (1 to 40; 42 to 81 are the portraits mod's) | notes |
 | 0x3F7 | NPC number, 0 for a created character | real |
-| 0x3F8 | spells left to learn | notes |
-| 0x3FC | former professions, bit class - 1 | notes |
+| 0x3F8 | spells left to learn, 2 bytes | notes |
+| 0x3FC | former professions, 2 bytes, bit class - 1 | notes |
 | 0x402 | old age, 2 bytes | notes |
 | 0x404, 0x408 | experience, experience needed for the next level, 4 bytes each | real |
-| 0x414 | bonus points left; 0x418, 0x41A, 0x41C skill points left (martial, physical, mental) | notes |
+| 0x414 | bonus points left; 0x418, 0x41A, 0x41C skill points left (martial, physical, mental); 2 bytes each | notes |
 | 0x41E | text `GRIMOIRE 1.0` | real |
 
 Hitpoint, vitality and magic maxima are stored, so they can be edited (unlike in Underkeep).

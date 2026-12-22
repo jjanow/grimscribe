@@ -8,6 +8,7 @@ for Windows, Linux and macOS. **Short index: keep it under 5 KB.**
 | --- | --- | --- |
 | [docs/plan/backlog.md](docs/plan/backlog.md) | every open item in full: steps, done-when, risks | before starting one |
 | [docs/plan/done.md](docs/plan/done.md) | finished items with evidence | when an item number comes up |
+| [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely |
 | [docs/format.md](docs/format.md) | the save, Library and character record layouts, with what is and isn't proven | before touching file code |
 | [docs/decisions.md](docs/decisions.md) | standing rules and design choices | at session start |
 
@@ -15,17 +16,15 @@ Item numbers never change; new items take the next free number in their stage.
 
 ## Where we are
 
-2026-12-21: repo set up, an empty window builds, plan written. The save layout is known well enough to start: header,
-checksum, eight character records, party items and gold decode correctly on two real saves, and the Library's records
-and checksum on one real file.
+2026-12-21: the file layer finds the game, opens and checks a save, edits it in place and writes it safely with a backup.
+It passes on copies of two real saves, but no edited save has been loaded in the game yet. The window is still empty.
 
 ## Next, in order
 
 **Stage 1, the file layer (no window needed)**
-- 1.2 Save codec: open, verify, edit in place, write
 - 1.6 Prove it in the game: an edited save loads and re-saves (before anything is built on top)
-- 1.3 Find the game and its saves
-- 1.4 Safe writing: backups, game-running check, changed-on-disk check
+- 1.2 Save codec: code done; still to check on real saves with filled bags, mod pages, a dead and a dismissed character
+  (make them during 1.6)
 - 1.5 Read names and tables from the player's own game files
 
 **Stage 2, first release (0.1.0)**
@@ -62,6 +61,5 @@ None.
 
 ## Last session
 
-s1 (2026-12-21): repo set up like Underkeeper and published, named Grimscribe. Save and Library layouts checked against
-real files; the map-change list and the Library checksum were worked out. Plan written and reviewed: the in-game check
-(1.6) moved up to follow 1.2, and files that fail a structure check open read-only. Next: 1.2.
+s2 (2026-12-21): 1.2, 1.3 and 1.4 built in parallel, merged and reviewed. 1.3 and 1.4 are done; 1.2 waits only for real
+saves of the rarer kinds. Field widths and signs in docs/format.md settled from the game's code. Next: 1.6.

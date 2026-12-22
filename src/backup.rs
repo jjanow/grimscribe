@@ -5,7 +5,8 @@
 //! file only if it still matches that fingerprint, and always backs it up first.
 //!
 //! **Links.** If the path is a symbolic link (or runs through one), the file it points to is read, backed up and
-//! replaced; the link itself stays a link. Permissions are kept, and on Unix the owner and group where allowed. A
+//! replaced; the link itself stays a link. Permissions are kept, and on Unix the owner and group where allowed; where
+//! not, a save that belonged to someone else belongs to the current user afterwards. A
 //! second hard link to the save keeps the old content, because the save is replaced rather than overwritten.
 //!
 //! **Slots.** Nothing here creates a save or changes the letter case of its name: a path that doesn't exist is refused.
