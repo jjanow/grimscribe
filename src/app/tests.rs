@@ -557,3 +557,96 @@ fn spells_without_the_games_tables_say_why() {
     assert!(w.sees("The character knows 0 spells."));
     assert!(w.sees("Grimoire.exe is not in this folder"));
 }
+
+/// A party with a poisoned and cursed first character, a dead second and a well third.
+fn hurt_party() -> Vec<u8> {
+    let mut save = Save::open(party(111)).unwrap();
+    for n in 0..3 {
+        let mut r = save.character_mut(n).unwrap();
+        for c in 1..=4 {
+            r.set_condition_current(c, 100).unwrap();
+        }
+        for c in 5..=30 {
+            r.set_condition_maximum(c, 100).unwrap();
+        }
+    }
+    let mut r = save.character_mut(0).unwrap();
+    r.set_condition_current(MAGIC, 40).unwrap();
+    r.set_condition_current(VITALITY, 60).unwrap();
+    for c in [16, 17, 19, 25] {
+        r.set_condition_current(c, 30).unwrap();
+    }
+    let mut r = save.character_mut(1).unwrap();
+    r.set_alive(false);
+    r.set_days_dead(7);
+    r.set_condition_current(crate::record::HITPOINTS, -18)
+        .unwrap();
+    save.to_bytes().unwrap()
+}
+
+fn hurt_window(test: &str, names: bool) -> Window {
+    let mut w = Window::new(test, names);
+    fs::write(w.file(1), hurt_party()).unwrap();
+    w.click_button("Rescan");
+    w.click_button("Slot 1");
+    w.click_button("Health");
+    w
+}
+
+#[test]
+fn one_character_is_healed_step_by_step() {
+    let mut w = hurt_window("heal", true);
+    let current = |w: &Window, who: usize, c: usize| {
+        let r = w.save().character(who).unwrap();
+        r.condition(c).unwrap().current
+    };
+    assert!(w.is_disabled("Fill hitpoints") && !w.sees("Revive the character first"));
+    w.click_button("Fill magic");
+    assert_eq!(current(&w, 0, MAGIC), 100);
+    assert_eq!(current(&w, 0, VITALITY), 60);
+    w.click_button("Fill all bars");
+    assert_eq!(current(&w, 0, VITALITY), 100);
+    assert!(w.is_disabled("Fill all bars"));
+
+    assert!(w.sees("or it can bring this back"));
+    w.click_button("Clear CONDITIONS 16");
+    assert!(!w.sees("or it can bring this back"));
+    assert_eq!([16, 17, 19].map(|c| current(&w, 0, c)), [0, 30, 30]);
+    w.click_button("Clear all ailments");
+    assert!(w.sees("None."));
+    assert_eq!([16, 17, 19, 25].map(|c| current(&w, 0, c)), [0, 0, 0, 30]);
+    assert!(w.sees("CONDITIONS 25"));
+
+    // Nobody else was touched.
+    assert!(!w.save().character(1).unwrap().is_alive());
+}
+
+#[test]
+fn the_dead_are_revived() {
+    let mut w = hurt_window("revive", false);
+    w.ui.state_mut().choose(1);
+    w.frames();
+    assert!(w.sees("Dead for 7 days") && w.sees("Revive the character first"));
+    assert!(w.is_disabled("Fill hitpoints"));
+    w.click_button("Revive");
+    let r = w.save().character(1).unwrap();
+    assert!(r.is_alive());
+    assert_eq!((r.days_dead(), r.times_raised()), (0, 0));
+    assert_eq!(r.attribute(5).unwrap().base, 50);
+    assert_eq!(r.condition(crate::record::HITPOINTS).unwrap().current, 100);
+    assert!(!w.sees("Dead for"));
+}
+
+#[test]
+fn everybody_is_healed_at_once() {
+    let mut w = hurt_window("everybody", true);
+    w.click_button("Heal everybody");
+    for n in 0..PARTY_SIZE {
+        let r = w.save().character(n).unwrap();
+        assert!(r.is_empty() || r.is_alive() && !crate::heal::needs_healing(&r));
+        assert_eq!(r.is_empty(), n > 2);
+    }
+    assert!(w.is_disabled("Heal everybody") && w.sees("Everyone in the party is well"));
+    w.click_button("Save changes");
+    assert!(w.on_disk(1).character(1).unwrap().is_alive());
+}

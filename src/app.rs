@@ -104,7 +104,6 @@ type PartyEdit = Box<dyn Fn(&mut RecordMut<'_>) -> Result<(), FieldError>>;
 enum Change {
     Edit(Edit),
     /// The same edit for everybody in the party.
-    #[expect(dead_code, reason = "for the Health tab")]
     Party(PartyEdit),
     Gold(i32),
     /// Input that wasn't taken, as a message.
@@ -135,7 +134,6 @@ struct TabState {
     find: String,
     spells: spells::State,
     profession: profession::State,
-    health: health::State,
 }
 
 /// Something that would drop unsaved changes, waiting for a yes.
@@ -221,7 +219,6 @@ impl App {
                 find: String::new(),
                 spells: Default::default(),
                 profession: Default::default(),
-                health: Default::default(),
             },
             backups: None,
             pending: None,

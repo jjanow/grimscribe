@@ -4,6 +4,7 @@ pub mod app;
 pub mod backup;
 pub mod edit;
 pub mod fields;
+pub mod heal;
 pub mod pack;
 pub mod paths;
 pub mod record;
