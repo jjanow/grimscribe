@@ -261,9 +261,7 @@ fn record_edits(slot: usize) -> Vec<Edit> {
         let at = 0x2DD + 12 * n;
         let (full, none) = (Item::from_bytes([0xFF; 8]), Item::default());
         numbered!(n, set_worn, at, [0xFF; 8], full, none);
-        if n < 10 {
-            numbered!(n, set_worn_extra, at + 8, [0xFF; 4], [0xFF; 4], [0; 4]);
-        }
+        numbered!(n, set_worn_extra, at - 4, [0xFF; 4], [0xFF; 4], [0; 4]);
     }
     for id in 1..=199 {
         numbered!(
@@ -687,8 +685,10 @@ fn real_saves() {
         check_setters(&bytes);
         let save = Save::open(bytes).unwrap();
         read_all(&save);
-        for slot in 0..8 {
-            assert_eq!(save.character(slot).unwrap().game_mark(), "GRIMOIRE 1.0");
+        // After a dismissal the party has fewer than eight, and the last places are empty.
+        let party = (0..8).filter_map(|n| save.character(n));
+        for character in party.filter(|c| !c.name().is_empty()) {
+            assert_eq!(character.game_mark(), "GRIMOIRE 1.0");
         }
         let recruited = (0..8).filter(|&n| save.character(n).unwrap().is_recruited());
         writeln!(

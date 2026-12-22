@@ -189,9 +189,9 @@ fn worn_at(n: usize) -> Option<usize> {
     entry(WORN, WORN_SIZE, n, 0, LAST_WORN)
 }
 
-/// The last worn item has no extra bytes: the known spells start where they would be.
+/// The extra bytes come before their item.
 fn worn_extra_at(n: usize) -> Option<usize> {
-    entry(WORN + ITEM_SIZE, WORN_SIZE, n, 0, LAST_WORN - 1)
+    entry(WORN - 4, WORN_SIZE, n, 0, LAST_WORN)
 }
 
 /// Byte and mask of a spell's bit.
@@ -327,7 +327,8 @@ impl<'a> Record<'a> {
         Some(Item::from_bytes(get(self.0, worn_at(n)?)))
     }
 
-    /// `[?]` The 4 bytes after a worn item, use unproven. The last worn item (10) has none.
+    /// The 4 bytes before a worn item. The third is the item's armour, which the game works out again when it
+    /// loads a save; the others are `[?]`.
     pub fn worn_extra(&self, n: usize) -> Option<[u8; 4]> {
         Some(get(self.0, worn_extra_at(n)?))
     }

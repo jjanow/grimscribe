@@ -136,9 +136,7 @@ fn getters_read_the_documented_bytes() {
         assert_eq!(item.id, u16_at(at));
         assert_eq!([item.charges, item.quantity], bytes[at + 2..at + 4]);
         assert_eq!(item.flags, u32_at(at + 4));
-        if n < 10 {
-            assert_eq!(r.worn_extra(n).unwrap(), bytes[at + 8..at + 12]);
-        }
+        assert_eq!(r.worn_extra(n).unwrap(), bytes[at - 4..at]);
     }
     for id in 1..=199 {
         let bit = bytes[0x35D + id / 8] >> (id % 8) & 1;
@@ -175,8 +173,6 @@ fn numbers_the_record_has_no_room_for_are_refused() {
     }
     for n in [11, usize::MAX] {
         assert_eq!(r.worn(n), None);
-    }
-    for n in [10, usize::MAX] {
         assert_eq!(r.worn_extra(n), None);
     }
     for n in [0, 200, usize::MAX] {
@@ -206,7 +202,7 @@ fn numbers_the_record_has_no_room_for_are_refused() {
         w.set_skill_training(50, 1),
         w.set_skill_improved(50, true),
         w.set_worn(11, Item::default()),
-        w.set_worn_extra(10, [1; 4]),
+        w.set_worn_extra(11, [1; 4]),
         w.set_knows_spell(0, true),
         w.set_knows_spell(200, true),
         w.set_former_profession(0, true),
