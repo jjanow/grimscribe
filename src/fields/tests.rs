@@ -6,6 +6,7 @@ fn typed(r: &Record<'_>, f: &Field) -> Option<i64> {
     Some(match f.group {
         Group::General => match f.offset {
             0x000 => r.id().into(),
+            0x022 => r.monster_experience().into(),
             0x026 => r.load().into(),
             0x028 => r.age().into(),
             0x02A => r.race().into(),

@@ -278,7 +278,7 @@ fn a_damaged_save_is_read_only_in_every_tab() {
     }
     assert!(w.is_disabled("Raise") && w.is_disabled("Add skill"));
     w.click_button("Advanced");
-    w.click("General (20)");
+    w.click("General (21)");
     let node = w.ui.get_by_role_and_label(Role::SpinButton, "Level");
     assert!(node.accesskit_node().is_disabled());
 }
@@ -377,7 +377,7 @@ fn advanced_refuses_what_doesnt_fit() {
     let mut w = Window::new("advanced", true);
     w.click_button("Slot 1");
     w.click_button("Advanced");
-    w.click("General (20)");
+    w.click("General (21)");
     w.number("Level", "300");
     assert!(w.sees("300 doesn't fit"));
     assert_eq!(w.save().character(0).unwrap().level(), 3);

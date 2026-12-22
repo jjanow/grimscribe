@@ -308,6 +308,7 @@ impl App {
             return;
         };
         self.who = who;
+        self.state.profession = Default::default();
         if let Some(r) = session.save().character(who) {
             self.state.name = r.name();
             self.state.level = r.level().saturating_add(1);

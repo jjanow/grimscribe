@@ -171,6 +171,7 @@ fn list() -> Vec<Field> {
 
     for (offset, kind, name) in [
         (0x000, U32, "Id (the game gives a new one at every load)"),
+        (0x022, U32, "Experience for defeating it (monsters only)"),
         (
             0x026,
             U16,

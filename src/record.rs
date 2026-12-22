@@ -238,6 +238,8 @@ numbers! {
     id, set_id: u32 = 0x000;
     /// All flag bits. The proven ones have accessors of their own.
     flags, set_flags: u32 = 0x018;
+    /// What the party gets for defeating it, if it is a monster. A class change zeroes it.
+    monster_experience, set_monster_experience: u32 = 0x022;
     /// Weight carried in tenths of a pound. The game works it out again when it loads a save.
     load, set_load: u16 = 0x026;
     age, set_age: u16 = 0x028;
