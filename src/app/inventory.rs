@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, RichText, TextEdit, Ui};
 
-use super::style::{card, main_button, named, note, number, warning};
+use super::style::{card, last_cell, main_button, named, note, number, warning};
 use super::{Change, TabState};
 use crate::document::Document;
 use crate::gear;
@@ -164,12 +164,13 @@ fn slots(
         note(ui, "Nothing here.");
         return;
     }
+    let right = ui.max_rect().right();
     egui::Grid::new("party items")
         .num_columns(7)
         .striped(true)
         .spacing([14.0, 6.0])
         .show(ui, |ui| {
-            for title in ["Slot", "Item", "Quantity", "Charges", "", "Can wear it", ""] {
+            for title in ["Slot", "Item", "Quantity", "Charges", "", "", "Can wear it"] {
                 ui.label(RichText::new(title).small().weak());
             }
             ui.end_row();
@@ -182,6 +183,7 @@ fn slots(
                     (n, item),
                     on,
                     state.unlocked,
+                    right,
                     changes,
                 );
             }
@@ -206,6 +208,7 @@ fn slot(
     (n, item): (usize, Item),
     on: bool,
     unlocked: bool,
+    right: f32,
     changes: &mut Vec<Change>,
 ) {
     let tables = names.tables();
@@ -244,7 +247,6 @@ fn slot(
             }));
         }
     }
-    wearers(ui, people, kind);
     let remove = ui.add_enabled(on_here, egui::Button::new("Remove").small());
     named(ui, &remove, &format!("Remove slot {number_of}"));
     if remove.clicked() {
@@ -253,6 +255,7 @@ fn slot(
     if critical && !unlocked {
         remove.on_disabled_hover_text("A quest may need it. Unlock quest items above first.");
     }
+    last_cell(ui, right, |ui| wearers(ui, people, kind));
     ui.end_row();
 }
 
@@ -319,8 +322,9 @@ fn new(
     if open.is_empty() && locked.is_empty() {
         note(ui, "The game has no such item.");
     }
+    let right = ui.max_rect().right();
     egui::Grid::new("add items")
-        .num_columns(4)
+        .num_columns(3)
         .striped(true)
         .spacing([14.0, 6.0])
         .show(ui, |ui| {
@@ -336,8 +340,13 @@ fn new(
                     }));
                 }
                 ui.label(name);
-                note(ui, details(tables, kind));
-                wearers(ui, people, Some(kind));
+                last_cell(ui, right, |ui| {
+                    note(ui, details(tables, kind));
+                    if kind.slot != 0 {
+                        note(ui, "· can wear it:");
+                        wearers(ui, people, Some(kind));
+                    }
+                });
                 ui.end_row();
             }
         });

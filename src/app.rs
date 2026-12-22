@@ -574,7 +574,8 @@ impl App {
             &mut self.copy_items,
         );
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
+        // Wrapped, or the last tabs are out of reach in a small window.
+        ui.horizontal_wrapped(|ui| {
             for (tab, name) in [
                 (Tab::Stats, "Stats"),
                 (Tab::Skills, "Skills"),
@@ -803,8 +804,14 @@ fn copy_bar(
         }
         if let Some(r) = r {
             let text = format!("Replace {} with {}", r.name(), copied.name);
+            let hint = if file.is_library() {
+                "What the old character wears is gone."
+            } else {
+                "What the old character wears goes to the party's items."
+            };
             if ui
                 .add_enabled(on && !npc, egui::Button::new(text))
+                .on_hover_text(hint)
                 .clicked()
             {
                 what = Some(Copying::Replace);

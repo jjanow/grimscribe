@@ -3,8 +3,10 @@
 use crate::document::Document;
 use crate::gear;
 use crate::heal;
+use crate::items;
 use crate::record::{FieldError, Item, RECORD_SIZE, Record, RecordMut};
 use crate::rules::Tables;
+use crate::save::PARTY_ITEMS;
 
 /// A character taken along, with everything in its record.
 #[derive(Debug, Clone)]
@@ -45,6 +47,7 @@ pub fn copy(r: &Record<'_>) -> Result<Copied, String> {
 /// Puts a copy into `file` and says where it is now.
 ///
 /// What a quest needs is never copied, or there would be two of it. Everything else worn comes along if `with_items`.
+/// What somebody replaced in a party was wearing goes to the party's items; in the Library it is gone.
 /// The error is a message for the player, and nothing has changed then.
 pub fn paste(
     file: &mut Document,
@@ -55,7 +58,11 @@ pub fn paste(
 ) -> Result<usize, String> {
     let mut bytes = *copied.record;
     let mut r = RecordMut::new(&mut bytes).ok_or("The copy is damaged.")?;
-    prepare(&mut r, with_items, tables).map_err(|e| e.to_string())?;
+    let needed = |item: Item| match &*file {
+        Document::Save(save) => items::is_critical(save, item),
+        Document::Library(_) => item.is_critical(),
+    };
+    prepare(&mut r, with_items, needed, tables).map_err(|e| e.to_string())?;
     if let Place::Over(n) = place {
         let old = file.character(n).ok_or("There is nobody to replace.")?;
         if old.is_recruited() || old.npc_number() != 0 {
@@ -117,6 +124,33 @@ pub fn paste(
             }
             let flags = r.view().flags() & !FORMS | IN_PARTY;
             r.set_flags(flags);
+            let known: Vec<u16> = worn(&r.view())
+                .filter(|i| i.is_identified())
+                .map(|i| i.id)
+                .collect();
+
+            let old: Vec<Item> = match place {
+                Place::Over(n) => save.character(n).iter().flat_map(worn).collect(),
+                Place::New => Vec::new(),
+            };
+            let free: Vec<usize> = (0..PARTY_ITEMS)
+                .filter(|&slot| save.party_item(slot).is_some_and(Item::is_empty))
+                .take(old.len())
+                .collect();
+            if free.len() < old.len() {
+                return Err(format!(
+                    "What the old character wears goes to the party's items, and that takes {} free slots.",
+                    old.len()
+                ));
+            }
+            for (slot, item) in free.into_iter().zip(old) {
+                save.set_party_item(slot, item.with_curse(0))
+                    .map_err(|e| e.to_string())?;
+            }
+            // Or their names would be unknown to this party, although the copies are identified.
+            for id in known {
+                save.set_knows_item(id).map_err(|e| e.to_string())?;
+            }
             save.character_mut(n)
                 .map_err(|e| e.to_string())?
                 .replace(&bytes);
@@ -125,15 +159,24 @@ pub fn paste(
     }
 }
 
+fn worn(r: &Record<'_>) -> impl Iterator<Item = Item> + use<> {
+    let all: Vec<Item> = gear::PLACES
+        .filter_map(|n| r.worn(n))
+        .filter(|i| !i.is_empty())
+        .collect();
+    all.into_iter()
+}
+
 fn prepare(
     r: &mut RecordMut<'_>,
     with_items: bool,
+    needed: impl Fn(Item) -> bool,
     tables: Option<&Tables>,
 ) -> Result<(), FieldError> {
     let mut worn = false;
     for n in gear::PLACES {
         let item = r.view().worn(n).unwrap_or_default();
-        if !item.is_empty() && (!with_items || item.is_critical()) {
+        if !item.is_empty() && (!with_items || needed(item)) {
             r.set_worn(n, Item::default())?;
         }
         worn |= !r.view().worn(n).unwrap_or_default().is_empty();

@@ -134,7 +134,13 @@ fn worn_items_and_races_add_up_as_in_real_files() {
             assert_eq!(changed(&bytes), [""; 0], "{} {n} worn", path.display());
             people += 1;
             if r.npc_number() == 0 {
-                let same = race::change(&r, tables, r.race()).unwrap();
+                let mut same = race::change(&r, tables, r.race()).unwrap();
+                // The unfixed game's sum of ailments also lands on the racial skill's last byte (0x1C8 + 4 * 17), and
+                // stays there for a race without a power. Setting the race clears it.
+                let stray = r.skill(0).is_some_and(|s| s.category == 0);
+                if stray && tables.races[usize::from(r.race())].power.is_none() {
+                    same[0x20C] = r.bytes()[0x20C];
+                }
                 assert_eq!(changed(&same), [""; 0], "{} {n} race", path.display());
                 races += 1;
             }

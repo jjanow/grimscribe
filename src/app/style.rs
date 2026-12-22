@@ -111,6 +111,20 @@ pub fn note(ui: &mut Ui, text: impl Into<String>) {
     ui.label(RichText::new(text).small().weak());
 }
 
+/// The last cell of a row in a grid. What it holds wraps at `right`, where the card ends, so long texts never push
+/// anything out of the window.
+pub fn last_cell(ui: &mut Ui, right: f32, add: impl FnOnce(&mut Ui)) {
+    let width = (right - ui.cursor().left()).max(100.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, 0.0),
+        egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
+        |ui| {
+            ui.set_max_width(width);
+            add(ui)
+        },
+    );
+}
+
 pub fn warning(ui: &mut Ui, text: impl Into<String>) {
     let color = accent(ui);
     ui.label(RichText::new(text).small().color(color));

@@ -156,12 +156,12 @@ fn custom_picture(dir: &Path, name: &str) -> Option<Picture> {
     let picture = picture.resize_to_fill(side, side, image::imageops::FilterType::Triangle);
     let shade = |v: u8, a: u8| (u16::from(v) * u16::from(a) / 255) as u8;
     let pixels = picture.to_rgba8();
-    Some(
-        pixels
-            .pixels()
-            .map(|p| [0, 1, 2].map(|i| shade(p[i], p[3])))
-            .collect(),
-    )
+    let picture: Picture = pixels
+        .pixels()
+        .map(|p| [0, 1, 2].map(|i| shade(p[i], p[3])))
+        .collect();
+    // The window can only draw this size.
+    (picture.len() == SIZE * SIZE).then_some(picture)
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 use eframe::egui::{self, RichText, Ui};
 
 use super::inventory::{Search, details, no_tables};
-use super::style::{accent, card, main_button, named, note, warning};
+use super::style::{accent, card, last_cell, main_button, named, note, warning};
 use super::{Change, TabState};
 use crate::document::Document;
 use crate::gear::{self, PLACES, Source};
@@ -60,6 +60,7 @@ pub fn show(
         return;
     }
     let place = names.place_label(state.place);
+    let needed = |id| save.as_save().is_some_and(|s| s.is_critical_item(id));
     if let Some(save) = save.as_save() {
         card(ui, &format!("{place}: from the party's items"), |ui| {
             let rows: Vec<(usize, Item)> = (0..PARTY_ITEMS)
@@ -72,13 +73,24 @@ pub fn show(
             if rows.is_empty() {
                 note(ui, "The party has nothing for this place.");
             }
+            let right = ui.max_rect().right();
             egui::Grid::new("from party")
                 .num_columns(3)
                 .striped(true)
                 .spacing([18.0, 6.0])
                 .show(ui, |ui| {
                     for (slot, item) in rows {
-                        row(ui, r, names, tables, item, Source::Slot(slot), on, changes);
+                        row(
+                            ui,
+                            r,
+                            names,
+                            tables,
+                            item,
+                            Source::Slot(slot),
+                            on,
+                            right,
+                            changes,
+                        );
                     }
                 });
         });
@@ -96,19 +108,31 @@ pub fn show(
         let search = Search::new(&state.find);
         let fits: Vec<(u16, Item)> = items::catalogue(tables)
             .filter(|(_, k)| usize::from(k.slot) == state.place && !k.critical)
+            .filter(|(id, _)| !needed(*id))
             .filter(|(_, k)| gear::unfit(k, r).is_empty() && search.finds(k))
             .map(|(id, k)| (id, items::new_item(id, k)))
             .collect();
         if fits.is_empty() {
             note(ui, "The game has nothing that fits.");
         }
+        let right = ui.max_rect().right();
         egui::Grid::new("new items")
             .num_columns(3)
             .striped(true)
             .spacing([18.0, 6.0])
             .show(ui, |ui| {
                 for &(_, item) in fits.iter().take(MOST_ROWS) {
-                    row(ui, r, names, tables, item, Source::New(item), on, changes);
+                    row(
+                        ui,
+                        r,
+                        names,
+                        tables,
+                        item,
+                        Source::New(item),
+                        on,
+                        right,
+                        changes,
+                    );
                 }
             });
         if fits.len() > MOST_ROWS {
@@ -148,6 +172,7 @@ fn worn(
     changes: &mut Vec<Change>,
 ) {
     let tables = names.tables();
+    let right = ui.max_rect().right();
     egui::Grid::new("worn")
         .num_columns(5)
         .striped(true)
@@ -159,26 +184,12 @@ fn worn(
                 ui.label(&place);
                 if item.is_empty() {
                     ui.label(RichText::new("nothing").weak());
-                    ui.label("");
                 } else {
                     let mut text = names.item_label(item.id.into());
                     if item.quantity > 1 {
                         text += &format!(" x{}", item.quantity);
                     }
                     ui.label(text);
-                    ui.horizontal(|ui| {
-                        let kind =
-                            tables.and_then(|t| Some((t, t.items.get(usize::from(item.id))?)));
-                        if let Some((tables, kind)) = kind {
-                            note(ui, details(tables, kind));
-                            for why in gear::unfit(kind, r) {
-                                warning(ui, format!("against the rules: {why}"));
-                            }
-                        }
-                        if item.curse() > 0 {
-                            ui.label(RichText::new("cursed, stuck").small().color(accent(ui)));
-                        }
-                    });
                 }
                 let mut open = state.place == n;
                 let text = if item.is_empty() {
@@ -201,6 +212,18 @@ fn worn(
                         gear::take_off(file, who, n, names.tables())
                     }));
                 }
+                last_cell(ui, right, |ui| {
+                    let kind = tables.and_then(|t| Some((t, t.items.get(usize::from(item.id))?)));
+                    if let Some((tables, kind)) = kind.filter(|_| !item.is_empty()) {
+                        note(ui, details(tables, kind));
+                        for why in gear::unfit(kind, r) {
+                            warning(ui, format!("against the rules: {why}"));
+                        }
+                    }
+                    if item.curse() > 0 {
+                        ui.label(RichText::new("cursed, stuck").small().color(accent(ui)));
+                    }
+                });
                 ui.end_row();
             }
         });
@@ -222,6 +245,7 @@ fn row(
     item: Item,
     source: Source,
     on: bool,
+    right: f32,
     changes: &mut Vec<Change>,
 ) {
     let Some(kind) = tables.items.get(usize::from(item.id)) else {
@@ -246,7 +270,7 @@ fn row(
     } else {
         ui.label(name);
     }
-    ui.horizontal(|ui| {
+    last_cell(ui, right, |ui| {
         note(ui, details(tables, kind));
         if !why.is_empty() {
             let why: Vec<String> = why.iter().map(ToString::to_string).collect();

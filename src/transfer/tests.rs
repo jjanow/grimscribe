@@ -136,3 +136,83 @@ fn recruited_characters_stay_where_they_are() {
     assert!(paste(&mut file, &anna, Place::Over(1), true, None).is_err());
     assert!(paste(&mut file, &anna, Place::Over(5), true, None).is_err());
 }
+
+#[test]
+fn what_a_replaced_character_wears_goes_to_the_party() {
+    let mut to = save(2);
+    let Document::Save(party) = &mut to else {
+        unreachable!()
+    };
+    for n in 0..PARTY_ITEMS {
+        party.set_party_item(n, item(1, 0)).unwrap();
+    }
+    party.set_party_item(40, Item::default()).unwrap();
+    let mut r = party.character_mut(1).unwrap();
+    r.set_worn(3, item(7, 0).with_curse(2)).unwrap();
+    r.set_worn(9, item(8, 1 << 24)).unwrap();
+    let anna = copy_of(&a_library(), 0);
+
+    // One free slot for two things: nothing happens.
+    let before = to.raw().to_vec();
+    let why = paste(&mut to, &anna, Place::Over(1), true, None).unwrap_err();
+    assert!(why.contains("2 free slots"), "{why}");
+    assert_eq!(to.raw(), before);
+
+    let party = to.as_save_mut().unwrap();
+    party.set_party_item(41, Item::default()).unwrap();
+    assert_eq!(paste(&mut to, &anna, Place::Over(1), true, None), Ok(1));
+    let party = to.as_save().unwrap();
+    assert_eq!(party.party_item(40), Some(item(7, 0)));
+    assert_eq!(party.party_item(41), Some(item(8, 1 << 24)));
+    assert_eq!(party.character(1).unwrap().name(), "ANNA");
+}
+
+/// A save with one character that knows no item, where quests need just these.
+fn needing(ids: &[usize]) -> Document {
+    let mut bytes = save(1).to_bytes().unwrap();
+    for list in [0x8BE2, 0x8B62] {
+        bytes[0x4063 + list..][..128].fill(0);
+    }
+    for id in ids {
+        bytes[0x4063 + 0x8BE2 + id / 8] |= 1 << (id % 8);
+    }
+    crate::save::tests::fix_up(&mut bytes);
+    Document::Save(Save::open(bytes).unwrap())
+}
+
+#[test]
+fn the_other_party_learns_the_items_but_gets_no_second_quest_item() {
+    let mut from = save(1);
+    let mut r = from.character_mut(0).unwrap();
+    r.set_worn(3, item(7, 1 << 25)).unwrap();
+    r.set_worn(4, item(9, 0)).unwrap();
+    r.set_worn(9, item(8, 1 << 25)).unwrap();
+    let copied = copy_of(&from, 0);
+
+    // Here a quest needs item 8, and none of the three is known.
+    let mut to = needing(&[8]);
+    paste(&mut to, &copied, Place::New, true, None).unwrap();
+    let r = to.character(1).unwrap();
+    assert_eq!([3, 4, 9].map(|n| r.worn(n).unwrap().id), [7, 9, 0]);
+    let party = to.as_save().unwrap();
+    assert_eq!(
+        [7, 8, 9].map(|id| party.knows_item(id)),
+        [true, false, false]
+    );
+}
+
+#[test]
+fn with_the_tables_the_worn_items_are_added_up_again() {
+    let names = gear::tests::armoury();
+    let mut from = save(1);
+    let mut r = from.character_mut(0).unwrap();
+    r.set_worn(6, item(20, 0)).unwrap();
+    r.set_worn(7, item(22, 1 << 24)).unwrap();
+    r.set_load(999);
+    let copied = copy_of(&from, 0);
+    let mut to = needing(&[]);
+    paste(&mut to, &copied, Place::New, true, names.tables()).unwrap();
+    // Only the sword is left: 10 pounds, and 5 to hit.
+    let r = to.character(1).unwrap();
+    assert_eq!((r.load(), r.item_to_hit(), r.item_armour()), (100, 5, 0));
+}

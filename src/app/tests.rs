@@ -946,6 +946,28 @@ fn library_characters_are_edited_and_copied_both_ways() {
     assert!(w.sees("The whole Library"));
 }
 
+/// The smallest size the window can have.
+#[test]
+fn every_tab_is_in_reach_in_a_small_window() {
+    let mut w = armed_window("small");
+    w.ui.set_size([900.0, 560.0].into());
+    w.frames();
+    for tab in ["Stats", "Equipment", "Inventory", "Appearance", "Advanced"] {
+        let right = w.ui.get_by_label(tab).rect().right();
+        assert!(right <= 900.0, "{tab} ends at {right}");
+    }
+    // Nor do long texts push the buttons of a row out.
+    let prime = crate::gear::tests::armoury().place_label(6);
+    for (tab, button) in [
+        ("Equipment", format!("Take off {prime}")),
+        ("Inventory", "Remove slot 1".into()),
+    ] {
+        w.click_button(tab);
+        let right = w.ui.get_by_label(&button).rect().right();
+        assert!(right <= 900.0, "{button} ends at {right}");
+    }
+}
+
 #[test]
 fn a_damaged_library_is_read_only_and_recruits_cant_be_copied() {
     let mut w = armed_window("bad-library");

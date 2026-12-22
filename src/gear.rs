@@ -104,7 +104,11 @@ pub fn put_on(
     }
     let old: Vec<Item> = off.iter().filter_map(|&n| r.worn(n)).collect();
 
+    let mut item = item;
     if let Ok(save) = file.as_save_mut() {
+        if matches!(source, Source::New(_)) && save.is_critical_item(item.id) {
+            item = item.with_flag(Item::CRITICAL, true);
+        }
         let from = match source {
             Source::Slot(slot) => Some(slot),
             Source::New(_) => None,
@@ -236,7 +240,7 @@ pub fn recompute(r: &mut RecordMut<'_>, tables: Option<&Tables>) -> Result<(), F
         add(&mut armour, places[n], -125, 125);
     }
 
-    r.set_load(weight as u16);
+    r.set_load(weight.clamp(0, u16::MAX.into()) as u16);
     r.set_item_to_hit(to_hit as i8);
     r.set_item_armour(armour as i8);
     for (n, sum) in attributes.into_iter().enumerate().skip(1) {
