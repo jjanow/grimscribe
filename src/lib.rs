@@ -10,4 +10,5 @@ pub mod record;
 pub mod rules;
 pub mod save;
 pub mod session;
+pub mod spells;
 pub mod update;

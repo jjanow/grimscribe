@@ -11,7 +11,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 
 use super::*;
 use crate::record::{MAGIC, VITALITY};
-use crate::rules::tests::game_data;
+use crate::rules::tests::{game_data, game_data_with};
 use crate::save::Save;
 use crate::save::tests::fixture;
 
@@ -468,4 +468,95 @@ fn changes_in_the_folder_are_noticed() {
     w.frames();
     assert!(w.sees("Slot 4"));
     assert_eq!(w.save().gold(), 778);
+}
+
+/// Class 2 of the made-up tables has books 1 and 4 and its first spells at level 4; the party is at level 3.
+#[test]
+fn spells_are_found_learned_and_forgotten() {
+    let mut w = Window::new("spells", true);
+    w.click_button("Slot 1");
+    w.click_button("Spells");
+    let knows = |w: &Window, id| w.save().character(0).unwrap().knows_spell(id).unwrap();
+    // Spell 5 is the only one with a school, number 8, and costs 3; circles 6 and 2 for this class.
+    assert!(w.sees("no circle yet, the first one comes at level 4"));
+    assert!(w.sees("SKILLS 43, now 0") && w.sees("Without SKILLS 43"));
+    assert!(!w.sees("SPELLS 5"));
+    w.click("PAGES 8: 0 of 1 known");
+    assert!(w.sees("offered from level 5") && w.sees("The character has no circle yet."));
+    w.click("SPELLS 5");
+    assert!(knows(&w, 5));
+    assert!(w.sees("PAGES 8: 1 of 1 known"));
+    assert!(!w.save().character(1).unwrap().knows_spell(5).unwrap());
+    w.click("SPELLS 5");
+    assert!(!knows(&w, 5));
+
+    w.click("Only known spells");
+    assert!(w.sees("No spell fits."));
+    w.click("Only known spells");
+    w.ui.get_by_role_and_label(Role::TextInput, "Find").click();
+    w.frames();
+    w.ui.event(egui::Event::Text("spells 5".into()));
+    w.frames();
+    assert!(w.sees("SPELLS 5") && !w.sees("Learn all of"));
+    // A spell without a school isn't there, however it is called.
+    w.ui.event(egui::Event::Text("0".into()));
+    w.frames();
+    assert!(w.sees("No spell fits."));
+}
+
+#[test]
+fn all_spells_of_a_school_are_learned_up_to_the_circle() {
+    let mut w = Window::new("school", true);
+    w.click_button("Slot 1");
+    w.click_button("Advanced");
+    w.click("General (20)");
+    w.number("Level", "4");
+    w.click_button("Spells");
+    w.click("PAGES 8: 0 of 1 known");
+    assert!(w.is_disabled("Learn all of PAGES 8 up to circle 1"));
+    w.click_button("Advanced");
+    w.number("Level", "5");
+    w.click_button("Spells");
+    assert!(w.sees("level 5: up to circle 2."));
+    w.click_button("Learn all of PAGES 8 up to circle 2");
+    let r = w.save().character(0).unwrap();
+    assert_eq!(r.knows_spell(5), Some(true));
+    assert_eq!(r.knows_spell(6), Some(false));
+    assert!(w.is_disabled("Learn all of PAGES 8 up to circle 2"));
+}
+
+#[test]
+fn spells_say_what_stands_in_the_way() {
+    let mut w = Window::new("cant", true);
+    w.ui.state_mut().names = game_data_with(|tables| {
+        tables.spells[5].school = 12;
+        tables.spells[5].cost = 200;
+    });
+    w.click_button("Slot 1");
+    w.click_button("Spells");
+    w.click("PAGES 12: 0 of 1 known");
+    assert!(w.sees("keeps the school closed"));
+    assert!(w.sees("needs more magic than the character has"));
+    w.click_button("Advanced");
+    w.click("Flags and crafts (32)");
+    w.ui.get_by_role_and_label(Role::CheckBox, "Flag 22 [?]")
+        .click();
+    w.frames();
+    w.click_button("Spells");
+    assert!(w.sees("SPELLS 5") && !w.sees("keeps the school closed"));
+
+    // Nothing of a damaged save can be changed.
+    w.click_button("Slot 3");
+    w.click_button("Drop changes and open");
+    let node = w.ui.get_by_role_and_label(Role::CheckBox, "SPELLS 5");
+    assert!(node.accesskit_node().is_disabled());
+}
+
+#[test]
+fn spells_without_the_games_tables_say_why() {
+    let mut w = Window::new("nospells", false);
+    w.click_button("Slot 1");
+    w.click_button("Spells");
+    assert!(w.sees("The character knows 0 spells."));
+    assert!(w.sees("Grimoire.exe is not in this folder"));
 }

@@ -19,6 +19,13 @@ pub(crate) fn game_data() -> GameData {
     GameData(Ok(Fixture::new().read().unwrap()))
 }
 
+/// The same with something changed.
+pub(crate) fn game_data_with(change: impl FnOnce(&mut Tables)) -> GameData {
+    let mut tables = Fixture::new().read().unwrap();
+    change(&mut tables);
+    GameData(Ok(tables))
+}
+
 /// The unencoded parts of a data pack.
 struct Fixture {
     texts: Vec<Vec<String>>,

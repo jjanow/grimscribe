@@ -235,14 +235,19 @@ pub struct Spell {
 }
 
 impl Spell {
-    /// The character level at which this class can choose the spell when levels are gained. `None` if
-    /// it never can; a few such spells can still be learned from their own spellbook.
-    pub fn level_for(&self, class: &Class) -> Option<u16> {
-        let circle = (1..)
+    /// The lowest circle it has in the books of this class. `None` if it is in none of them.
+    pub fn circle_for(&self, class: &Class) -> Option<u8> {
+        (1..)
             .zip(self.circles)
             .filter(|&(book, circle)| circle != 0 && has(class.books, book))
             .map(|(_, circle)| circle)
-            .min()?;
+            .min()
+    }
+
+    /// The character level at which this class can choose the spell when levels are gained. `None` if
+    /// it never can; a few such spells can still be learned from their own spellbook.
+    pub fn level_for(&self, class: &Class) -> Option<u16> {
+        let circle = self.circle_for(class)?;
         (self.learnable)
             .then(|| (u16::from(class.first_spell_level) + u16::from(circle) - 1).max(1))
     }
