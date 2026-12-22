@@ -144,7 +144,7 @@ In the tables below the values are real; the last column says how the meaning is
 | 0x0A | worn item slot, the same number as in the character record; 0 = can't be worn | code |
 | 0x22 | 2-byte weight in tenths of a pound, for one | notes |
 | 0x24 | curse level; above 0 the slot takes nothing else once the item is worn | notes; the slot check is code |
-| 0x5B | spell taught by a spellbook; only items of class 34 have one | notes; 48 of the 54 are named after that spell, 6 after a variant of its name |
+| 0x5B | spell taught by a spellbook; only items of class 34 have one | notes; 50 of the 54 have its name, spaces and hyphens aside, and 4 a variant of it |
 | 0x65, 0x66 | fewest and most charges of a new copy | notes |
 
 ### Spells: `SPELLDAT.DBS`, 256 records of 16 bytes

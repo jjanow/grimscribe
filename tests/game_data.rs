@@ -46,7 +46,7 @@ fn a_real_install_has_names_and_rules() {
         let spell = &tables.spells[usize::from(book.teaches)];
         plain(&book.name) == plain(&spell.name)
     });
-    assert_eq!((same.len(), other.len()), (48, 6));
+    assert_eq!((same.len(), other.len()), (50, 4));
 
     for item in &tables.items {
         assert!(usize::from(item.kind) < tables.item_kinds.len());

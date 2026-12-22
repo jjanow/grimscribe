@@ -132,7 +132,9 @@ impl<R: Read + Seek> Pack<R> {
             size,
             "the pack's list of entries",
         )?
-        .chunks_exact(ENTRY_SIZE)
+        .as_chunks::<ENTRY_SIZE>()
+        .0
+        .iter()
         .filter_map(|e| {
             Some(Entry {
                 name: latin1(e[..ENTRY_NAME].split(|&b| b == 0).next()?),
