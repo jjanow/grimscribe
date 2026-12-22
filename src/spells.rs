@@ -1,7 +1,7 @@
 //! What the game's rules say about a character's spells.
 //!
 //! Casting asks only whether the spell is known: neither its books nor the class, the level or former professions
-//! are looked at. The strength and the chance to fizzle come from the casting skill of the present class.
+//! are looked at. The chance to fizzle, for the spells that can, comes from the casting skill of the present class.
 //! Books and circles only decide what a level-up offers.
 
 use crate::record::{FieldError, LAST_SPELL, MAGIC, Record, RecordMut};
@@ -10,7 +10,7 @@ use crate::rules::{Class, Spell, Tables};
 /// Schools are numbered from 1 to this.
 pub const LAST_SCHOOL: u8 = 12;
 /// The school the spell window keeps closed until [`is_school_open`].
-const ELDRITCH: u8 = 12;
+pub const ELDRITCH: u8 = 12;
 const ELDRITCH_OPEN: u32 = 1 << 22;
 
 /// The spells of a school with their numbers. Those of no school are never listed by the game.
@@ -90,6 +90,11 @@ pub fn casting_value(r: &Record<'_>, class: &Class) -> i32 {
 /// Whether the spell window lets the character choose from this school.
 pub fn is_school_open(r: &Record<'_>, school: u8) -> bool {
     school != ELDRITCH || r.flags() & ELDRITCH_OPEN != 0
+}
+
+pub fn open_eldritch(r: &mut RecordMut<'_>, open: bool) {
+    let others = r.view().flags() & !ELDRITCH_OPEN;
+    r.set_flags(if open { others | ELDRITCH_OPEN } else { others });
 }
 
 /// Whether full magic is enough for the lowest power.
@@ -215,8 +220,12 @@ mod tests {
         assert_eq!(casting_value(&r.view(), &t.classes[2]), 0);
 
         assert!(is_school_open(&r.view(), 11) && !is_school_open(&r.view(), 12));
-        r.set_flags(1 << 22);
+        r.set_flags(0x81);
+        open_eldritch(&mut r, true);
         assert!(is_school_open(&r.view(), 12));
+        assert_eq!(r.view().flags(), 0x81 | 1 << 22);
+        open_eldritch(&mut r, false);
+        assert_eq!(r.view().flags(), 0x81);
 
         assert!(!has_magic_for(&r.view(), &t.spells[10]));
         r.set_condition_maximum(MAGIC, 4).unwrap();

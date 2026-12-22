@@ -120,8 +120,8 @@ fn casting(ui: &mut Ui, r: &Record<'_>, names: &GameData, tables: &Tables, class
         warning(
             ui,
             format!(
-                "Without {skill}, many spells always fizzle and the others have no strength. The Skills tab can add \
-                 or raise it."
+                "Without {skill}, every spell that can fizzle does. Simple ones, such as Cure Light Wounds, still \
+                 work. The Skills tab can add or raise it."
             ),
         );
     }
@@ -163,12 +163,15 @@ fn school_list(
         .id_salt(("school", school, filtered))
         .default_open(filtered || known > 0)
         .show(ui, |ui| {
-            if !spells::is_school_open(r, school) {
-                warning(
-                    ui,
-                    "This character can't cast these yet: the game's spell window keeps the school closed until it is \
-                     opened in the game, or with \"Flag 22\" in the Advanced tab.",
-                );
+            if school == spells::ELDRITCH {
+                let mut open = spells::is_school_open(r, school);
+                let text = format!("Open {name} for this character");
+                if ui.add_enabled(on, egui::Checkbox::new(&mut open, text)).changed() {
+                    changes.push(Change::set(move |r| spells::open_eldritch(r, open)));
+                }
+                if !open {
+                    warning(ui, "The game's spell window keeps this school closed, so none of it can be cast.");
+                }
             }
             if !filtered {
                 learn_all(ui, r, tables, class, school, &name, on, changes);

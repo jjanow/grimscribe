@@ -535,15 +535,12 @@ fn spells_say_what_stands_in_the_way() {
     w.click_button("Slot 1");
     w.click_button("Spells");
     w.click("PAGES 12: 0 of 1 known");
-    assert!(w.sees("keeps the school closed"));
+    assert!(w.sees("keeps this school closed"));
     assert!(w.sees("costs more than the character's full magic"));
-    w.click_button("Advanced");
-    w.click("Flags and crafts (32)");
-    w.ui.get_by_role_and_label(Role::CheckBox, "Flag 22 [?]")
+    w.ui.get_by_role_and_label(Role::CheckBox, "Open PAGES 12 for this character")
         .click();
     w.frames();
-    w.click_button("Spells");
-    assert!(w.sees("SPELLS 5") && !w.sees("keeps the school closed"));
+    assert!(w.sees("SPELLS 5") && !w.sees("keeps this school closed"));
 
     // Nothing of a damaged save can be changed.
     w.click_button("Slot 3");
