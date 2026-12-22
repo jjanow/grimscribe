@@ -1,4 +1,4 @@
-# Grimoire Edit
+# Grimscribe
 
 A character editor for **Grimoire: Heralds of the Winged Exemplar** save files, for Windows, Linux and macOS.
 
@@ -24,7 +24,7 @@ Requires [Rust](https://rustup.rs) (stable).
 
 ```sh
 cargo build --release
-./target/release/grimoire-edit
+./target/release/grimscribe
 ```
 
 ## Disclaimer

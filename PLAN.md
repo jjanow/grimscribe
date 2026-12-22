@@ -1,4 +1,4 @@
-# PLAN: grimoire-edit (index)
+# PLAN: grimscribe (index)
 
 A character editor for Grimoire: Heralds of the Winged Exemplar (Steam app 650670, and the identical GOG build), made
 the way [Underkeeper](https://github.com/jjanow/underkeeper) is: one self-contained Rust program with an egui window,
@@ -58,8 +58,7 @@ None.
 
 ## Open questions for the user
 
-- The program's name: "Grimoire Edit" is the working title. It must be final before 2.5, because the updater looks
-  for exact download names.
+None.
 
 ## Last session
 

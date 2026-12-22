@@ -3,6 +3,7 @@
 Standing rules. Add one only when it changes how later work is done.
 
 ## Repo
+- The program is called Grimscribe (s1); it was set up under the working name Grimoire Edit.
 - One public repo, no private mirror (s1). Plan and format notes are tracked here. Agent files stay local. Research on
   the game's program code belongs to the grimoire-mods project; only what the editor needs to read files is restated here.
 - Never commit game files, saves or anything extracted from them. Tests build their own small fixtures; tests on real

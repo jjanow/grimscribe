@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Grimoire Edit</string>
-  <key>CFBundleDisplayName</key><string>Grimoire Edit</string>
-  <key>CFBundleIdentifier</key><string>io.github.jjanow.grimoire-edit</string>
-  <key>CFBundleExecutable</key><string>grimoire-edit</string>
+  <key>CFBundleName</key><string>Grimscribe</string>
+  <key>CFBundleDisplayName</key><string>Grimscribe</string>
+  <key>CFBundleIdentifier</key><string>io.github.jjanow.grimscribe</string>
+  <key>CFBundleExecutable</key><string>grimscribe</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>VERSION</string>
   <key>CFBundleVersion</key><string>VERSION</string>

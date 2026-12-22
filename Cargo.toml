@@ -1,10 +1,10 @@
 [package]
-name = "grimoire-edit"
+name = "grimscribe"
 version = "0.0.0"
 edition = "2024"
 description = "Character editor for Grimoire: Heralds of the Winged Exemplar save files"
 license = "MIT"
-repository = "https://github.com/jjanow/grimoire-edit"
+repository = "https://github.com/jjanow/grimscribe"
 
 [dependencies]
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "wayland", "x11", "accesskit", "clipboard", "links"] }

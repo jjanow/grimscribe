@@ -94,7 +94,6 @@ Undecoded bytes are shown as hex, read-only.
 **2.5 Self-update.** In the first release, so nobody is stranded on an old version. Port Underkeeper's updater:
 GitHub's latest release, checksum required, swap in place, off while there are unsaved changes, can be turned off.
 - Done when: its tests pass and a fake old version sees a release.
-- Needs the final program name first.
 
 **2.6 Release 0.1.0.** README for players (download, use, backups, where saves are), hand-written notes in
 `docs/release-notes/vX.Y.Z.md` (the workflow publishes that file), workflow checked locally. The user approves the tag. After CI: download all three files, run the Linux one, test the update path

@@ -44,34 +44,34 @@ jobs:
         run: |
           cargo build --release
           mkdir dist
-          cp target/release/grimoire-edit.exe dist/Grimoire-Edit.exe
+          cp target/release/grimscribe.exe dist/Grimscribe.exe
 
       - name: Build (Linux)
         if: runner.os == 'Linux'
         run: |
           cargo build --release
           mkdir dist
-          cp target/release/grimoire-edit dist/grimoire-edit
-          chmod +x dist/grimoire-edit
+          cp target/release/grimscribe dist/grimscribe
+          chmod +x dist/grimscribe
 
       - name: Build (macOS universal .app)
         if: runner.os == 'macOS'
         run: |
           cargo build --release --target x86_64-apple-darwin
           cargo build --release --target aarch64-apple-darwin
-          APP=dist/GrimoireEdit.app/Contents
+          APP=dist/Grimscribe.app/Contents
           mkdir -p "$APP/MacOS"
-          lipo -create -output "$APP/MacOS/grimoire-edit" \
-            target/x86_64-apple-darwin/release/grimoire-edit \
-            target/aarch64-apple-darwin/release/grimoire-edit
+          lipo -create -output "$APP/MacOS/grimscribe" \
+            target/x86_64-apple-darwin/release/grimscribe \
+            target/aarch64-apple-darwin/release/grimscribe
           VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           sed "s/VERSION/$VERSION/g" packaging/Info.plist > "$APP/Info.plist"
-          codesign --force --deep -s - dist/GrimoireEdit.app
-          cd dist && ditto -c -k --keepParent GrimoireEdit.app Grimoire-Edit-macos-universal.zip && rm -rf GrimoireEdit.app
+          codesign --force --deep -s - dist/Grimscribe.app
+          cd dist && ditto -c -k --keepParent Grimscribe.app Grimscribe-macos-universal.zip && rm -rf Grimscribe.app
 
       - uses: actions/upload-artifact@v7
         with:
-          name: grimoire-edit-${{ matrix.name }}
+          name: grimscribe-${{ matrix.name }}
           path: dist/*
 
   release:
@@ -96,9 +96,9 @@ jobs:
       - name: Package
         run: |
           mkdir out
-          cp artifacts/grimoire-edit-windows-x64/Grimoire-Edit.exe out/Grimoire-Edit-windows-x64.exe
-          tar -C artifacts/grimoire-edit-linux-x64 -czf out/grimoire-edit-linux-x64.tar.gz grimoire-edit
-          cp artifacts/grimoire-edit-macos-universal/Grimoire-Edit-macos-universal.zip out/
+          cp artifacts/grimscribe-windows-x64/Grimscribe.exe out/Grimscribe-windows-x64.exe
+          tar -C artifacts/grimscribe-linux-x64 -czf out/grimscribe-linux-x64.tar.gz grimscribe
+          cp artifacts/grimscribe-macos-universal/Grimscribe-macos-universal.zip out/
       - uses: softprops/action-gh-release@v3
         with:
           files: out/*
