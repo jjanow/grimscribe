@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::pack::{Error, Keys, Pack, Texts, damaged, i16_at, i32_at, u16_at, u32_at};
 use crate::paths::GameFolder;
+use crate::record::LAST_CRAFT;
 
 /// SHA-256 of `Grimoire.exe` 3.0.0.0-R, the only build whose keys and tables are known.
 const KNOWN_PROGRAM: [u8; 32] = [
@@ -32,6 +33,8 @@ const LIMITED_ATTRIBUTES: usize = 10;
 const CONDITIONS: usize = 30;
 const ATTRIBUTES: usize = 11;
 const BOOKS: usize = 5;
+/// Where the crafts' names are in the `@GUI` texts, from craft 1 on. The game has this list in its program.
+const CRAFT_TEXTS: [usize; LAST_CRAFT + 1] = [152, 153, 154, 155, 186, 187];
 const STEPS: usize = 8;
 
 const ITEM_SIZE: usize = 0x72;
@@ -123,6 +126,11 @@ impl GameData {
         self.label("Condition", id, |t| t.conditions.get(id))
     }
 
+    /// Crafts are numbered from 1 here; craft n is number n - 1 of a character record.
+    pub fn craft_label(&self, id: usize) -> String {
+        self.label("Craft", id, |t| t.crafts.get(id))
+    }
+
     fn label<'a>(
         &'a self,
         kind: &str,
@@ -176,6 +184,8 @@ pub struct Tables {
     pub schools: Vec<String>,
     /// Names of the spell books. Book n is `circles[n - 1]` of a spell and bit n - 1 of [`Class::books`].
     pub books: Vec<String>,
+    /// 1 to 6.
+    pub crafts: Vec<String>,
 }
 
 /// What all copies of an item have in common.
@@ -386,6 +396,7 @@ impl Tables {
             slots: names(&texts, "@EQUIP", crate::record::LAST_WORN)?,
             schools: names(&texts, "@PAGES", 12)?,
             books: names(&texts, "@SPELLBOOK", BOOKS)?,
+            crafts: crafts(&names(&texts, "@GUI", CRAFT_TEXTS[LAST_CRAFT])?),
         })
     }
 }
@@ -398,6 +409,11 @@ fn names(texts: &Texts, label: &str, last: usize) -> Result<Vec<String>, Error> 
             .collect()),
         _ => damaged(format!("MASTER.TXT, {label}")),
     }
+}
+
+fn crafts(texts: &[String]) -> Vec<String> {
+    let names = CRAFT_TEXTS.iter().map(|&n| texts[n].clone());
+    std::iter::once(String::new()).chain(names).collect()
 }
 
 /// A list of `last` things after an empty one.

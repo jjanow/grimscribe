@@ -46,6 +46,7 @@ impl Fixture {
             ("@EQUIP", 11),
             ("@PAGES", 12),
             ("@SPELLBOOK", BOOKS),
+            ("@GUI", 195),
         ]
         .iter()
         .map(|&(label, last)| {
@@ -136,6 +137,17 @@ fn reads_every_list() {
     // The groups' labels are not names.
     assert_eq!(tables.attributes[0], "");
     assert_eq!(tables.items[0], ItemType::default());
+}
+
+#[test]
+fn crafts_are_named_by_the_games_own_list() {
+    let data = game_data();
+    let names: Vec<String> = (1..=7).map(|n| data.craft_label(n)).collect();
+    let expected = [
+        "GUI 152", "GUI 153", "GUI 154", "GUI 155", "GUI 186", "GUI 187", "Craft 7",
+    ];
+    assert_eq!(names, expected);
+    assert_eq!(GameData::none().craft_label(1), "Craft 1");
 }
 
 #[test]

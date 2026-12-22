@@ -469,3 +469,21 @@ fn changes_in_the_folder_are_noticed() {
     assert!(w.sees("Slot 4"));
     assert_eq!(w.save().gold(), 778);
 }
+
+#[test]
+fn crafts_and_former_professions_are_ticked() {
+    let mut w = Window::new("crafts", true);
+    w.click_button("Slot 1");
+    w.click_button("Profession");
+    let names = game_data();
+    w.click(&names.craft_label(5));
+    w.click(&format!("Held before: {}", names.class_label(9)));
+    let r = w.save().character(0).unwrap();
+    assert_eq!(r.flags() >> 24, 1 << 4);
+    let held: Vec<usize> = (1..=16)
+        .filter(|&n| r.former_profession(n).unwrap())
+        .collect();
+    assert_eq!(held, [9]);
+    w.click(&names.craft_label(5));
+    assert_eq!(w.save().character(0).unwrap().flags() >> 24, 0);
+}

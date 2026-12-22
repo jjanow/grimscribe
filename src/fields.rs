@@ -74,6 +74,7 @@ impl Field {
         let thing = match self.group {
             Group::General => return self.part.into(),
             Group::Flags if self.part.is_empty() => return format!("Flag {n}"),
+            Group::Flags if (24..=29).contains(&n) => return names.craft_label(n - 23),
             Group::Flags => return self.part.into(),
             Group::Conditions => names.condition_label(n),
             Group::Attributes => names.attribute_label(n),
