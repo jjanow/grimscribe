@@ -1,7 +1,7 @@
 # File formats
 
 Little-endian throughout. Everything here is for game version 3.0.0.0-R. Evidence: **real** = decoded correctly on real
-files in s1; **game** = tried in the running game in s3 and s4, on edited copies; **notes** = from the grimoire-mods research, not yet rechecked here; `[?]` = not known.
+files in s1; **game** = tried in the running game in s3 to s5, on edited copies; **notes** = from the grimoire-mods research, not yet rechecked here; `[?]` = not known.
 
 ## Save: `001.SVG` to `012.SVG`, in the game folder
 
@@ -74,29 +74,47 @@ base and percents, experience. Conditions are read as signed, not checked in the
 | --- | --- | --- |
 | 0x000 | 4-byte id: 1 to 8 or higher in a save, given anew at every load; 0 in the Library | real / game |
 | 0x004 | name, upper case, zero-ended; 20 bytes to the next field | game: 19 characters load, show and are saved again (the character sheet cuts the end off). The game's own dialog takes 12; it took letters, digits and `!`, not `-`, `'` or `.` |
-| 0x018 | 4-byte flags: bit 0 alive, 1 in party, bits 4 and 5 both set = recruited NPC, 24 to 29 crafts | real / notes |
+| 0x018 | 4-byte flags: bit 0 alive, 1 in party, bits 4 and 5 both set = recruited NPC, 11 beast form of a lycanthrope (18:00 to 04:00) and 12 vampire in daylight (both set and cleared by the clock), 16 and 17 poison marks, 22 opens the Eldritch school, 24 to 29 crafts: FORGE, SHARPEN, POISON, ENCHANT, HEARTH, ALCHEMY | real; 22, 24 and 25: game; the rest: code |
+| 0x01C | marks for the party panel, what to draw again; set by a class change and cleared by the panel | code |
+| 0x022 | 4 bytes: experience for defeating it, for monsters; a class change zeroes it | code |
 | 0x026 | 2-byte weight carried, in tenths of a pound; worked out at loading | game |
 | 0x028 | 2-byte age | real |
 | 0x02A | race, sex (2 = female), class; 0x2D is a subtype | real |
 | 0x02E | level | real |
-| 0x02F, 0x030 | times raised, days dead | notes |
-| 0x040 + 11n | condition n: 2-byte current, minimum, maximum, then timer bytes. 1 hitpoints, 2 spirit, 3 vitality, 4 magic, 5 and up are ailments; 17 is poison | game for 1 and 17, real for 2 to 4 |
+| 0x02F, 0x030 | times raised, days dead | game / code |
+| 0x040 + 11n | condition n: 2-byte current, minimum, maximum, then timer bytes. 1 hitpoints, 2 spirit, 3 vitality, 4 magic, 5 is the load, the others ailments and spells at work; 17 is poison. One never had has minimum 0, maximum 100 and its timers | game for 1, 16, 17, 19, 22 and 24, real for 2 to 4 |
 | 0x195 + 4n | attribute n, 1 to 11: base, two percent modifiers, item bonus. Order: INT WIS WIL STR CON SPE AGI FEL DEV MET DES | real |
 | 0x209 + 4n | skill n, 0 to 49 (0 = racial power): base, item bonus, other bonus, flags (bits 0 and 1 category, 0 = unknown; 2 to 6 training points; 7 improved). A skill is known when its category isn't 0; one never learned is four zeros | real; a skill added with category and base shows on the sheet and works: game |
 | 0x2DD + 12n | worn item n, 0 to 10: item record. The 4 bytes before it (0x2D9 + 12n) belong to it: the third is the item's armour, worked out at loading; the others `[?]` | game |
-| 0x35D | known spells, one bit per spell id: bit `id & 7` of byte `id >> 3`, ids 1 to 199 | bits present, ids not checked |
+| 0x35D | known spells, one bit per spell id: bit `id & 7` of byte `id >> 3`, ids 1 to 199 | game |
 | 0x3EC | portrait number (1 to 40; 42 to 81 are the portraits mod's) | notes |
 | 0x3F7 | NPC number, 0 for a created character | real |
 | 0x3F8 | spells left to learn, 2 bytes | notes |
-| 0x3FC | former professions, 2 bytes, bit class - 1 | notes |
+| 0x3FC | former professions, 2 bytes, bit class - 1 | game |
 | 0x402 | old age, 2 bytes | notes |
 | 0x404, 0x408 | experience, experience needed for the next level, 4 bytes each | real |
 | 0x414 | bonus points left; 0x418, 0x41A, 0x41C skill points left (martial, physical, mental); 2 bytes each | notes |
 | 0x41E | text `GRIMOIRE 1.0` | real |
 
-A character that dies loses flag bit 0, keeps its negative hitpoints (-18 of 19 seen) and changes 0x01A and bytes from
-0x1AF to 0x20C `[?]`. A recruited NPC keeps every edited field in the party through loading and saving: name, attribute,
+A character that dies loses flag bit 0 and the conditions 15, 16, 17, 19, 21, 22 and 24 (code). Its hitpoints are 0 or less
+(0 and -18 of 19 seen). The game moves the dead to the end of the party. Being raised sets bit 0, zeroes the days dead, adds 1 to
+the times raised and takes 10 points of Constitution, not below 10 (code; game: all but the days, which were 0). A recruited NPC keeps every edited field in the party through loading and saving: name, attribute,
 hitpoints, skill, spell, experience. (game)
+
+**Curing a condition** zeroes its current value and the word at +9 of its entry; no flag changes (code). Whenever any condition
+changes, the game sums up what all of them do and stores it: armour at 0x039, to-hit at 0x03E, a percent at 0x197 + 4n for each
+attribute and at 0x1C8 + 4n for each resistance n, 0 to 16. With no condition left all of these are 0. Loading a save doesn't do
+this sum, so an editor that cures has to (code; game: five ailing characters healed that way were well after loading, and their
+bytes were those of healthy ones). In the unfixed game the sum also goes astray into skill bytes, such as 0x20C `[?]`.
+
+**Changing profession** in the game writes: the former profession's bit, the class, the category of every skill the new class has
+by the *old* level, level 1, attributes 1 to 10 (down to the race's start values, then up to the class's minimums), 0x022 = 0, and
+the experience needed for the next level plus the new class's first step. Experience, hitpoints, spells, crafts, points and worn
+items stay. (code; game: the editor's result for a Thaumaturge turned Necromancer was the same record, but for the running timers.)
+The unfixed game also changes Destiny, by mistake.
+
+**Casting** asks only whether the spell is known, not for class, book, level or circle (code; game: a Bard cast a spell of
+other books). Every spell uses the present class's casting skill: base and both bonuses, 0 to 200, and 0 if it isn't known.
 
 Hitpoint, vitality and magic maxima are stored, so they can be edited (unlike in Underkeep).
 
@@ -153,6 +171,7 @@ A group's first string is its label, so a name's number is its place in the grou
 | `@MONSTYPE` | classes, then monster types | 1 to 15 are classes |
 | `@ATTRIBUTES`, `@CONDITIONS` | attributes, conditions | 1 to 11, 1 to 30 |
 | `@ITEMTYPE`, `@ITEMCLASSES`, `@EQUIP` | item kinds, item classes, worn item slots | 1 to 7, 1 to 63, 1 to 10 (11 = two-handed) |
+| `@GUI` | crafts 1 to 6 are its texts 152 to 155, 186 and 187 | |
 | `@PAGES`, `@SPELLBOOK` | spell schools, spell books | 1 to 12, 1 to 5 |
 
 In the tables below the values are real; the last column says how the meaning is known. Only what the editor uses is listed.
@@ -179,6 +198,7 @@ In the tables below the values are real; the last column says how the meaning is
 | 0x02 to 0x06 | circle in each of the five spell books; 0 = not in it | code |
 | 0x07 | spell points per level of power | notes |
 | 0x08 | school; 0 = none, and the spell window doesn't list it | notes |
+| 0x0A | low 4 bits: how easily it fizzles. 0 = never, also without the casting skill (game); 55 of the 146 spells with a school have more | code |
 | 0x0C | 4-byte flags: bit 14 = can't be learned | code |
 
 A class can choose a spell from the level "first spell level + circle - 1", with the lowest circle among its books. (code)

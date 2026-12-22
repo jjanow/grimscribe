@@ -7,11 +7,16 @@ A character editor for **Grimoire: Heralds of the Winged Exemplar** save files.
 - **Stats:** name, age, attributes, hitpoints, spirit, vitality, magic, points left to spend, party gold.
 - **Levels:** give a character the experience for the level you want. The game does the level-ups itself.
 - **Skills:** change, add, forget, or raise all known ones at once.
+- **Spells:** the known spells by school and circle, with a search. Learn or forget single ones, or a whole school up to the
+  character's circle.
+- **Profession:** crafts, professions held before, and a change of profession: as the game does it, back at level 1, or keeping
+  level and attributes. Every change is shown before it is made.
+- **Health:** fill the bars, clear ailments, revive the dead, for one character or the whole party.
 - **Advanced:** every decoded number of the character record.
 - **A backup on every save**, and it refuses to save while the game is running.
 - Reads names and rules from your own copy of the game. No game files are included here.
 
-Spells, crafts, professions, items and Library characters are planned: see [PLAN.md](PLAN.md).
+Items and Library characters are planned: see [PLAN.md](PLAN.md).
 
 ## Download
 
@@ -46,6 +51,10 @@ it rolls hitpoints, vitality and magic and gives attributes, points, skills, cra
 - Attributes are shown without the bonus from worn items, which stands beside them.
 - The maximums of hitpoints, vitality and magic don't follow an attribute you raise here. Set them yourself.
 - If a character forgets a skill that belongs to their class, it comes back with the next level-up.
+- A character casts every spell they know, whatever their class. Many spells can fizzle without the class's own casting skill, and
+  the Spells tab says when it is missing.
+- Reviving here is free. In the game, being raised costs 10 points of Constitution.
+- Recruited characters can't change profession, as in the game's own menu.
 - A save that is damaged, or was changed in a way Grimscribe doesn't understand, opens for reading only.
 
 ## Backups

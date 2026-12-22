@@ -16,31 +16,24 @@ Item numbers never change; new items take the next free number in their stage.
 
 ## Where we are
 
-2026-12-21: Stage 2 is built and version 0.1.0 is ready to release. The window lists the saves, edits stats, levels, skills and
-every decoded field, saves with a backup, restores, and updates itself. Edits made in it were loaded and used in the game. Nothing
-is published yet: that needs the user's go.
+2026-12-21: Stages 2 and 3 are built: saves, stats, levels, skills, spells, crafts, professions, health, every decoded field, backups
+and self-update. Edits from every tab were tried in the game; done.md says what wasn't. Nothing is published: the first release comes when every
+stage is done, and no CI runs before that.
 
 ## Next, in order
 
-**Stage 2, first release (0.1.0)**
-- 2.6 Release 0.1.0: prepared; waits for the user's go, then the checks on the published files
-- 2.7 A game started by a Flatpak Steam is noticed as running
-
-**Stage 3, magic and professions (0.2.0)**
-- 3.1 Spells tab
-- 3.2 Crafts and former professions
-- 3.3 Change profession
-- 3.4 Heal, cure and raise
-
-**Stage 4, items (0.3.0)**
+**Stage 4, items**
 - 4.1 Party inventory
 - 4.2 Requirements view
 - 4.3 Worn equipment
 
-**Stage 5, Library and the rest (0.4.0)**
+**Stage 5, Library and the rest**
 - 5.1 Library characters (`RPG100.LIB`)
 - 5.2 Portrait, race and sex
 - 5.3 Copy a character between files
+
+**Last**
+- 2.6 First release: prepared; after everything above, a trial run of the workflow, then the tag, each with the user's go
 
 ## Parked branches
 
@@ -48,10 +41,9 @@ None.
 
 ## Open questions for the user
 
-- 2.6: may the release workflow get a manual trial run (it publishes nothing; its Windows and macOS jobs have never run), and if
-  that passes, may 0.1.0 be tagged?
+None.
 
 ## Last session
 
-s4 (2026-12-21): 2.1 to 2.5 finished and 2.6 prepared. In the game, experience for three levels gave exactly three, and an added
-skill worked where the character had failed without it. The game has no highest level. Next: the go for 2.6, then 3.1.
+s5 (2026-12-21): 2.7 and all of Stage 3 finished. The editor's class change gave the same record as the game's own, and its
+revive sets the fields the game's does. The release now waits for Stages 4 and 5 (user). Next: 4.1.

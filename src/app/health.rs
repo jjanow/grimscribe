@@ -65,7 +65,7 @@ fn dead(ui: &mut Ui, r: &Record<'_>, on: bool, changes: &mut Vec<Change>) {
     });
     note(
         ui,
-        "Alive again with full hitpoints, however long it has been. Being raised in the game costs 10 Constitution and \
+        "Alive again with full hitpoints. Being raised in the game costs 10 Constitution and \
          adds a life to the character's sheet; here it costs nothing. Death has already taken away Curse, Poison, \
          Disease, Blindness, Paralysis, Petrification and Lycanthropy.",
     );
@@ -137,15 +137,14 @@ fn ailments(ui: &mut Ui, r: &Record<'_>, names: &GameData, on: bool, changes: &m
     if heal::is_in_beast_form(r) {
         warning(
             ui,
-            "In beast form. As in the game, a cure doesn't end it at once: the character changes back at 4 in the \
-             morning.",
+            "In beast form. A cure doesn't end it at once: the game's clock should change the character back at 4 in \
+             the morning.",
         );
     }
     if heal::has(r, CURSE) || (0..=LAST_WORN).any(|n| r.worn(n).is_some_and(is_stuck)) {
         note(
             ui,
-            "Clearing Curse doesn't loosen a cursed item: it stays stuck to the character, but doesn't bring the \
-             ailment back either.",
+            "Clearing Curse doesn't loosen a cursed item: it stays stuck to the character.",
         );
     }
 }

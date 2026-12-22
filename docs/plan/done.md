@@ -62,3 +62,29 @@ undecoded bytes together make up the whole record.
 each file, so the workflow uploads none. Downloads from outside this repository's releases are refused. Tested against a local
 stand-in server: an old version sees a release, refuses a damaged download, installs a good one. `ureq` is held at 3.5.1 in
 `Cargo.lock`: 3.6.0 brings in a C and assembly library that complicates the Windows and macOS builds.
+
+2.7 **A game started by a Flatpak Steam (s5, 2026-12-21).** The real game was started inside the Steam Flatpak through its container
+runtime and Proton, the way Steam does it, on a scratch copy and a private display. `game_state()` said `Running` and the
+window showed that the game runs. Steam itself wasn't part of it. No code change was needed.
+
+3.1 **Spells tab (s5, 2026-12-21).** `src/spells.rs`, `src/app/spells.rs`. In the game: a Bard given Cure Light Wounds, which is in
+none of her books, found it in the spell window and healed herself. Eldritch opened for the character with flag bit 22 and
+stayed shut for one without; the tab has a switch for it. A character without the casting skill healed at full strength, so the
+warning names only the spells that can fizzle. Not tried: that those always fizzle then (code only).
+
+3.2 **Crafts and former professions (s5, 2026-12-21).** `src/app/profession.rs`. In the game, on a square marked as a forge in memory: FORGE and
+SHARPEN were live for a character given the crafts and dead for one without. Seen in grimoire-mods' workshop screen, which goes by the game's own
+rule. POISON and ENCHANT need other benches and weren't tried. A character changed to
+Metalsmith got FORGE and SHARPEN from the next level-up by itself. That HEARTH helps with merging is from the notes.
+
+3.3 **Change profession (s5, 2026-12-21).** `src/profession.rs`. The preview is a comparison of the record before and after, and applying it
+writes just those fields. "As the game does it": the game changed a Thaumaturge to a Necromancer, and the editor's change of the same
+save gave the same record, but for the timers that had run on (with grimoire-mods' Destiny fix on). "Just change it" has no counterpart
+in the game: a level 5 character changed to Metalsmith got the threshold a real level 5 Metalsmith in that party has. After either
+way, experience at the threshold gave exactly one level. Rerun: `savetool profession`.
+
+3.4 **Heal, cure and raise (s5, 2026-12-21).** `src/heal.rs`, `src/app/health.rs`. In the game: a poisoned character died in a fight and was raised
+by the game's own spell; the editor's revive sets the same fields, but gives full hitpoints and leaves out the price (Constitution, times
+raised). A party with poison, disease, curse, lycanthropy and paralysis, saved by the game with their effects, was healed, loaded and
+well. The vampire and beast form flags are the clock's, not a cure's, so they stay (code). Not tried: somebody dead for 7 days, an
+ailment cleared while a spell or an overload lasts, a cure in beast form, a cursed item worn. Rerun: `savetool heal`.

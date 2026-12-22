@@ -2,6 +2,9 @@
 
 Newest first. The last session is in PLAN.md.
 
+s4 (2026-12-21): 2.1 to 2.5 finished and 2.6 prepared. In the game, experience for three levels gave exactly three, and an added
+skill worked where the character had failed without it. The game has no highest level. Next: the go for 2.6, then 3.1.
+
 s3 (2026-12-21): 1.2, 1.5 and 1.6 finished, which ends Stage 1. The game recomputes item bonuses and armour when it loads,
 so worn equipment (4.3) can be edited directly. It checks neither checksum nor length. Next: 2.1, the window.
 

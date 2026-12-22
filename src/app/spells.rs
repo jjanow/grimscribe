@@ -120,7 +120,7 @@ fn casting(ui: &mut Ui, r: &Record<'_>, names: &GameData, tables: &Tables, class
         warning(
             ui,
             format!(
-                "Without {skill}, every spell that can fizzle does. Simple ones, such as Cure Light Wounds, still \
+                "Without {skill}, spells that can fizzle are all but sure to. Simple ones, such as Cure Light Wounds, still \
                  work. The Skills tab can add or raise it."
             ),
         );

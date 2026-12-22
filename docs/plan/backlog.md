@@ -19,49 +19,16 @@ One crate. The file layer knows nothing about the window, so it is fully testabl
 | `edit.rs` | edits within the game's rules: limits, levels, skills | done |
 | `fields.rs` | every decoded field as a list, for the Advanced tab | done |
 | `update.rs` | self-update | done |
-| `app/` | the window, one file per tab | done for Stage 2 |
+| `spells.rs`, `profession.rs`, `heal.rs` | the rules behind those tabs | done |
+| `app/` | the window, one file per tab | done for Stages 2 and 3 |
 
 ## Stage 1: the file layer
 
 Finished in s3; see done.md.
 
-## Stage 2: first release
+## Stages 2 and 3
 
-2.1 to 2.5 are finished; see done.md.
-
-**2.6 Release 0.1.0.** Prepared in s4: version number, README, notes in `docs/release-notes/v0.1.0.md`, workflow checked with
-actionlint, Linux build and package steps run by hand, Windows and macOS code compiled as a check only.
-- First a manual run of the workflow, once the user agrees: its Windows and macOS jobs have never run, and a tag whose build
-  fails would have to be deleted again. A manual run publishes nothing.
-- Then the user approves the tag.
-- After CI: download all three files, run the Linux one, test the update path with a fake old version
-  (`GRIMSCRIBE_FAKE_VERSION=0.0.1`). Mac is untested unless someone volunteers; the notes say so.
-
-**2.7 A game started by a Flatpak Steam.** Check that it is noticed as running. A stand-in program was, and the game under
-Proton is; the two together were never tried. Needs a look while the user plays, or a rig that runs inside that sandbox.
-- Done when: the window says "Grimoire is running" for such a game.
-
-## Stage 3: magic and professions
-
-**3.1 Spells tab.** Known spells by school and circle, with search; add, remove, "learn all of this school up to
-the character's circle". Warn, don't block, when the class can't cast it. Skip unused spell ids.
-- Done when: a learned spell appears in the game's spell window and casts.
-
-**3.2 Crafts and former professions.** Six craft boxes and the list of professions held.
-- Done when: a granted craft enables its workshop button.
-
-**3.3 Change profession.** Two choices, each with a preview of every change before it is applied:
-- "As the game does it": the class-change list and minimums, level 1, attributes lowered to the race's
-  and raised to the new class's minimums, new skills, former profession recorded, next threshold raised. Destiny is
-  left alone (the game's own handling of it is a bug that grimoire-mods fixes).
-- "Just change it": keep level and attributes, raise only what the class needs, add its skills.
-- Not offered for recruited NPCs unless a test shows it is safe `[?]`.
-- Done when: both are compared field by field with the game's own result.
-
-**3.4 Heal, cure and raise.** Fill the four bars, clear ailments, revive the dead, for one character or all.
-- Reviving must set the same fields the game sets (alive flag, days dead, hitpoints). Lycanthropy and vampire
-  weakness also have flag bits, so check those before clearing.
-- Done when: a dead and a poisoned character come back healthy in the game with nothing left over.
+Finished, but for the release (2.6), which comes last; see done.md.
 
 ## Stage 4: items
 
@@ -91,6 +58,17 @@ numbers. Race sets resistances and natural armour at creation, so changing it ne
 **5.3 Copy a character between files.** Save to Library, Library to save, save to save. Needs the rules for the id at
 the start of the record (dismissed characters in the save hold full records too, so ids must not clash with theirs), and
 for what equipment travels along. NPCs can't be copied.
+
+## Last: the release
+
+**2.6 First release.** Waits until every stage is done (user, s5); no CI run before that, trial runs included. Prepared in s4 as 0.1.0: version number, README, notes in `docs/release-notes/v0.1.0.md`, workflow checked with
+actionlint, Linux build and package steps run by hand, Windows and macOS code compiled as a check only.
+- Before it: bring README and release notes up to date, and choose the version number.
+- First a manual run of the workflow, once the user agrees: its Windows and macOS jobs have never run, and a tag whose build
+  fails would have to be deleted again. A manual run publishes nothing.
+- Then the user approves the tag.
+- After CI: download all three files, run the Linux one, test the update path with a fake old version
+  (`GRIMSCRIBE_FAKE_VERSION=0.0.1`). Mac is untested unless someone volunteers; the notes say so.
 
 ## Later, only if asked for
 - Editing bag contents or anything else that changes the file's length.
