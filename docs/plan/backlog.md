@@ -29,16 +29,17 @@ party across the top, tabs in the middle, status and Save / Revert / Backups at 
 theme. Unsaved changes ask before being dropped. Recruited NPCs are labelled.
 - From 1.4: nothing prunes backups, and a write that fails after its backup leaves that backup behind. A slot whose file
   is gone still lists its backups, but they can't be restored, because the editor never creates a slot: say so.
+- From 1.6: a party can have empty places at its end (`Record::is_empty`); don't show them as characters.
 - From 1.6: check that a game started by a Flatpak Steam is noticed; so far only a stand-in program was tried there.
 - Done when: open, edit, save, revert and switching saves work on fixture files, checked by screenshots on a private
   display.
 
 **2.2 Stats tab.** Name, attributes (10 to 100), current and maximum hitpoints, vitality and magic (maximum up to 999),
 spirit, age, points left to spend, party gold.
-- Levels: "Give experience for level N" fills in the experience and explains that the game performs the level-ups when
-  the party next moves. "Set the level number only" sits behind it with a warning, and also sets the next threshold.
+- Levels: "Give experience for level N" fills in the experience and explains that the game performs the level-ups right
+  after loading. "Set the level number only" sits behind it with a warning, and also sets the next threshold.
 - Show the item bonus beside the base value, so a changed base isn't mistaken for the total.
-- From 1.6: maxima don't follow an attribute edit, so say so. The level-up opens right after loading. The game's own dialog
+- From 1.6: maxima don't follow an attribute edit, so say so. The game's own dialog
   takes 12 characters for a name; up to 19 work, but the character sheet cuts long ones off.
 - Done when: limits hold, and a character given experience for three levels gains them in the game.
 

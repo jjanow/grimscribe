@@ -686,9 +686,13 @@ fn real_saves() {
         let save = Save::open(bytes).unwrap();
         read_all(&save);
         // After a dismissal the party has fewer than eight, and the last places are empty.
-        let party = (0..8).filter_map(|n| save.character(n));
-        for character in party.filter(|c| !c.name().is_empty()) {
-            assert_eq!(character.game_mark(), "GRIMOIRE 1.0");
+        let party: Vec<_> = (0..8).map(|n| save.character(n).unwrap()).collect();
+        let size = party.iter().take_while(|c| !c.is_empty()).count();
+        assert!(size > 0);
+        for (place, character) in party.iter().enumerate() {
+            assert_eq!(character.is_empty(), place >= size);
+            assert_eq!(character.is_in_party(), place < size);
+            assert!(place >= size || character.game_mark() == "GRIMOIRE 1.0");
         }
         let recruited = (0..8).filter(|&n| save.character(n).unwrap().is_recruited());
         writeln!(

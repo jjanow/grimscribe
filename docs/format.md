@@ -31,12 +31,14 @@ at the next save (game). The editor checks both and rewrites both.
 ### What the game changes by itself (game)
 
 - **When loading:** each character gets a new id (1 to 8 became 9 to 16). Everything that comes from worn items is worked
-  out again: item bonuses of attributes and skills, resistances (0x1D2 seen), armour (0x03A and the third byte before
+  out again: item bonuses of attributes and skills, resistances (one seen, at 0x1D2), armour (0x03A and the third byte before
   each worn item) and the weight carried (0x026). Wrong values there are corrected, so an edit only has to
-  set the worn item itself. The load limit follows an edited strength.
-- **Not changed:** the maxima of hitpoints, vitality and magic stay as they are after an attribute edit.
+  set the worn item itself. The load limit follows an edited strength
+  (about 1.5 lb a point on the four sheets seen).
+- **Not changed:** the maxima of hitpoints, vitality and magic, after raising strength and constitution. Devotion, which magic
+  grows by, wasn't tried `[?]`.
 - **Experience at or above the next threshold:** the level-up screen opens by itself right after loading, and rolls hitpoints,
-  vitality, magic, attributes, points, crafts and spells. (With grimoire-mods the player starts it by a click instead.)
+  vitality, magic, attributes, points, crafts and spells. (With grimoire-mods the player starts it by a click instead: notes.)
 - **As time passes:** the timer bytes of the conditions, position, clock and NPC timers.
 
 ### Game block (offsets from 0x4063)
@@ -49,7 +51,8 @@ at the next save (game). The editor checks both and rewrites both.
 | 0xA389 | party gold, 4 bytes, signed | game: matches the screen, and an edit shows |
 
 Dismissed characters: 8 records of 0x43C bytes at file offset 0x13018, in use when flag bit 1 is set
-(game; not in `save.rs` yet). A dismissed created character lands there whole, without its items. A dismissed NPC doesn't: it goes
+(game,
+one seen; not in `save.rs` yet). A dismissed created character lands there whole, without its items. A dismissed NPC doesn't: it goes
 back to its place in the world. The party's last places are then empty records, all zero but for a few bytes.
 
 ### Item record (8 bytes)

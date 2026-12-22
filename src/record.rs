@@ -274,6 +274,11 @@ impl<'a> Record<'a> {
         text(&self.0[NAME..NAME + NAME_SIZE])
     }
 
+    /// A place without a character. A party of fewer than eight has them at the end.
+    pub fn is_empty(&self) -> bool {
+        self.0[NAME] == 0
+    }
+
     pub fn is_alive(&self) -> bool {
         self.flags() & ALIVE != 0
     }
@@ -502,12 +507,12 @@ impl<'a> RecordMut<'a> {
         self.put_skill_bits(n, 7, 1, value.into())
     }
 
-    /// Writes the 8-byte item record and leaves the extra bytes behind it alone.
+    /// Writes the 8-byte item record and leaves the extra bytes before it alone.
     pub fn set_worn(&mut self, n: usize, item: Item) -> Result<(), FieldError> {
         self.put_entry(worn_at(n), item.to_bytes())
     }
 
-    /// `[?]` See [`Record::worn_extra`].
+    /// See [`Record::worn_extra`].
     pub fn set_worn_extra(&mut self, n: usize, value: [u8; 4]) -> Result<(), FieldError> {
         self.put_entry(worn_extra_at(n), value)
     }

@@ -130,7 +130,7 @@ fn text(i: Item) -> String {
 }
 
 fn character(label: &str, r: &Record<'_>) {
-    if r.name().is_empty() {
+    if r.is_empty() {
         return;
     }
     println!(
