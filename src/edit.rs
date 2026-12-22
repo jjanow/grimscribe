@@ -47,7 +47,7 @@ impl fmt::Display for LevelError {
 }
 
 /// What reaching the levels after `from` up to `to` adds to the experience needed for the next one.
-fn steps(class: &Class, from: u8, to: u8) -> Result<i64, LevelError> {
+pub(crate) fn steps(class: &Class, from: u8, to: u8) -> Result<i64, LevelError> {
     (from..to).try_fold(0, |sum, level| {
         // The game's arithmetic wraps for absurd levels; a step that isn't positive means that happened.
         let step = i64::from(class.experience_step(level + 1));
@@ -57,7 +57,7 @@ fn steps(class: &Class, from: u8, to: u8) -> Result<i64, LevelError> {
     })
 }
 
-fn experience(value: i64) -> Result<u32, LevelError> {
+pub(crate) fn experience(value: i64) -> Result<u32, LevelError> {
     if (1..=MOST_EXPERIENCE).contains(&value) {
         u32::try_from(value).map_err(|_| LevelError::OutOfReach)
     } else {

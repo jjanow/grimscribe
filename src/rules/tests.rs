@@ -53,6 +53,7 @@ impl Fixture {
             ("@EQUIP", 11),
             ("@PAGES", 12),
             ("@SPELLBOOK", BOOKS),
+            ("@GUI", 195),
         ]
         .iter()
         .map(|&(label, last)| {
@@ -91,6 +92,9 @@ impl Fixture {
             14 * RACE_SIZE + 2,
             &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         );
+        // Race 1 and class 1 are for changing profession.
+        put(&mut rules, RACE_SIZE + 2, &[40; 10]);
+        rules[CLASS_START + CLASS_SIZE + 0x75 + 3] = 45;
         let class = CLASS_START + 2 * CLASS_SIZE;
         put(&mut rules, class + 0x75, &[10, 0, 8, 7, 6, 5, 4, 3, 2, 1]);
         put(&mut rules, class + 0x87, &[0b01001, 3, 43, 4]);
@@ -99,13 +103,12 @@ impl Fixture {
         rules[skill + 7] = 3;
         put(&mut rules, skill + 8, &[0, 1, 6]);
         put(&mut rules, skill + 0x18, &[7, 0, 12]);
-        for n in 0..STEPS {
-            let step = 1000 * (n as i32 + 1);
-            put(
-                &mut rules,
-                STEP_START + (2 * STEPS + n) * 4,
-                &step.to_le_bytes(),
-            );
+        for (class, first) in [(1, 500), (2, 1000)] {
+            for n in 0..STEPS {
+                let step = first * (n as i32 + 1);
+                let at = STEP_START + (class * STEPS + n) * 4;
+                put(&mut rules, at, &step.to_le_bytes());
+            }
         }
         Fixture {
             texts,
@@ -143,6 +146,17 @@ fn reads_every_list() {
     // The groups' labels are not names.
     assert_eq!(tables.attributes[0], "");
     assert_eq!(tables.items[0], ItemType::default());
+}
+
+#[test]
+fn crafts_are_named_by_the_games_own_list() {
+    let data = game_data();
+    let names: Vec<String> = (1..=7).map(|n| data.craft_label(n)).collect();
+    let expected = [
+        "GUI 152", "GUI 153", "GUI 154", "GUI 155", "GUI 186", "GUI 187", "Craft 7",
+    ];
+    assert_eq!(names, expected);
+    assert_eq!(GameData::none().craft_label(1), "Craft 1");
 }
 
 #[test]

@@ -278,7 +278,7 @@ fn a_damaged_save_is_read_only_in_every_tab() {
     }
     assert!(w.is_disabled("Raise") && w.is_disabled("Add skill"));
     w.click_button("Advanced");
-    w.click("General (20)");
+    w.click("General (21)");
     let node = w.ui.get_by_role_and_label(Role::SpinButton, "Level");
     assert!(node.accesskit_node().is_disabled());
 }
@@ -377,7 +377,7 @@ fn advanced_refuses_what_doesnt_fit() {
     let mut w = Window::new("advanced", true);
     w.click_button("Slot 1");
     w.click_button("Advanced");
-    w.click("General (20)");
+    w.click("General (21)");
     w.number("Level", "300");
     assert!(w.sees("300 doesn't fit"));
     assert_eq!(w.save().character(0).unwrap().level(), 3);
@@ -649,4 +649,117 @@ fn everybody_is_healed_at_once() {
     assert!(w.is_disabled("Heal everybody") && w.sees("Everyone in the party is well"));
     w.click_button("Save changes");
     assert!(w.on_disk(1).character(1).unwrap().is_alive());
+}
+
+#[test]
+fn crafts_and_former_professions_are_ticked() {
+    let mut w = Window::new("crafts", true);
+    w.click_button("Slot 1");
+    w.click_button("Profession");
+    let names = game_data();
+    w.click(&names.craft_label(5));
+    w.click(&format!("Held before: {}", names.class_label(9)));
+    let r = w.save().character(0).unwrap();
+    assert_eq!(r.flags() >> 24, 1 << 4);
+    let held: Vec<usize> = (1..=16)
+        .filter(|&n| r.former_profession(n).unwrap())
+        .collect();
+    assert_eq!(held, [9]);
+    w.click(&names.craft_label(5));
+    assert_eq!(w.save().character(0).unwrap().flags() >> 24, 0);
+}
+
+/// Picks an entry of the profession list.
+fn pick_profession(w: &mut Window, class: usize) {
+    w.ui.get_by_role_and_label(Role::ComboBox, "New profession")
+        .click();
+    w.frames();
+    w.click_button(&game_data().class_label(class));
+}
+
+#[test]
+fn a_profession_is_changed_as_the_game_does_it() {
+    let mut w = Window::new("profession", true);
+    w.click_button("Slot 1");
+    w.click_button("Profession");
+    let names = game_data();
+    assert!(!w.sees("What changes"));
+    pick_profession(&mut w, 1);
+    // Shown first, and nothing done yet.
+    assert!(w.sees("What changes"));
+    assert!(w.sees("Experience for the next level") && w.sees("known, at 0"));
+    assert!(!w.sees("Unsaved changes"));
+    w.click_button(&format!("Change to {}", names.class_label(1)));
+    let r = w.save().character(0).unwrap();
+    assert_eq!((r.class(), r.level()), (1, 1));
+    assert_eq!((r.experience(), r.next_level_experience()), (1500, 4500));
+    let base = |n| r.attribute(n).unwrap().base;
+    assert_eq!((base(1), base(4), base(11)), (40, 45, 50));
+    assert_eq!(r.former_profession(2), Some(true));
+    // Class 1 of the made-up tables changes to nothing.
+    assert!(w.sees("There is no profession the character can change to"));
+}
+
+#[test]
+fn a_profession_is_just_changed() {
+    let mut w = Window::new("keep", true);
+    w.click_button("Slot 1");
+    w.click_button("Profession");
+    w.click("Just change it");
+    pick_profession(&mut w, 1);
+    w.click_button(&format!("Change to {}", game_data().class_label(1)));
+    let r = w.save().character(0).unwrap();
+    assert_eq!((r.class(), r.level()), (1, 3));
+    assert_eq!((r.experience(), r.next_level_experience()), (1500, 2000));
+    assert_eq!(r.attribute(1).unwrap().base, 50);
+    assert_eq!(r.former_profession(2), Some(false));
+}
+
+#[test]
+fn a_threshold_that_cant_be_converted_is_explained() {
+    let mut w = Window::new("threshold", true);
+    w.click_button("Slot 1");
+    w.click_button("Advanced");
+    w.click("General (21)");
+    w.number("Experience for the next level", "10");
+    w.click_button("Profession");
+    w.click("Just change it");
+    assert!(w.sees("can't be converted to other steps"));
+    assert!(w.sees("There is no profession the character can change to"));
+}
+
+#[test]
+fn a_profession_out_of_reach_says_why() {
+    let mut w = Window::new("reach", true);
+    w.click_button("Slot 1");
+    let strength = game_data().attribute_label(4);
+    w.number(&strength, "44");
+    w.click_button("Profession");
+    assert!(w.sees(&format!("{strength} 45 (has 44)")));
+    // The recruited one.
+    w.ui.state_mut().choose(2);
+    w.frames();
+    assert!(w.sees("Not offered for a recruited character"));
+}
+
+#[test]
+fn a_profession_needs_the_games_tables() {
+    let mut w = Window::new("no-tables", false);
+    w.click_button("Slot 1");
+    w.click_button("Profession");
+    assert!(w.sees("Changing the profession needs"));
+    w.click("Craft 1");
+    assert_eq!(w.save().character(0).unwrap().craft(0), Some(true));
+}
+
+#[test]
+fn a_damaged_saves_professions_are_only_shown() {
+    let mut w = Window::new("damaged-profession", true);
+    w.click_button("Slot 3");
+    w.click_button("Profession");
+    let label = game_data().craft_label(1);
+    let node = w.ui.get_by_role_and_label(Role::CheckBox, &label);
+    assert!(node.accesskit_node().is_disabled());
+    let node = w.ui.get_by_role_and_label(Role::ComboBox, "New profession");
+    assert!(node.accesskit_node().is_disabled());
 }
