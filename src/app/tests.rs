@@ -1,0 +1,424 @@
+//! Drives the window by the names a screen reader would hear, without a display. Files are fixtures in a scratch folder.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::SystemTime;
+
+use eframe::egui::Key;
+use eframe::egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+
+use super::*;
+use crate::record::{MAGIC, RecordMut, VITALITY};
+use crate::rules::tests::game_data;
+use crate::save::Save;
+use crate::save::tests::fixture;
+
+struct Scratch {
+    dir: PathBuf,
+    game: GameWatch,
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// A sensible party: two created characters, one recruited NPC, and empty places.
+fn party(gold: i32) -> Vec<u8> {
+    let mut save = Save::open(fixture()).unwrap();
+    save.set_gold(gold).unwrap();
+    for n in 0..PARTY_SIZE {
+        let mut r = save.character_mut(n).unwrap();
+        for f in crate::fields::all() {
+            f.set(&mut r, 0).unwrap();
+        }
+        let name = ["ANNA", "BRUNO", "CORA"].get(n);
+        r.set_name(name.unwrap_or(&"X")).unwrap();
+        if name.is_none() {
+            r.put(4, [0]);
+            continue;
+        }
+        r.set_alive(true);
+        r.set_in_party(true);
+        r.set_recruited(n == 2);
+        r.set_race(1);
+        r.set_class(2);
+        r.set_sex(1);
+        r.set_level(3);
+        r.set_age(20);
+        r.set_experience(1500);
+        r.set_next_level_experience(4000);
+        for a in 1..=11 {
+            r.set_attribute_base(a, 50).unwrap();
+        }
+        r.set_attribute_item_bonus(4, 5).unwrap();
+        for c in 1..=4 {
+            r.set_condition_maximum(c, 100).unwrap();
+            r.set_condition_current(c, 60).unwrap();
+        }
+        r.set_skill_category(7, 1).unwrap();
+        r.set_skill_base(7, 20).unwrap();
+        r.set_skill_category(9, 2).unwrap();
+        r.set_skill_base(9, 80).unwrap();
+    }
+    save.to_bytes().unwrap()
+}
+
+struct Window {
+    ui: Harness<'static, App>,
+    scratch: Scratch,
+}
+
+impl Window {
+    /// Slots 1 and 2 hold parties with 111 and 222 gold, slot 3 one with a wrong checksum. `names`: with the made-up
+    /// game tables.
+    fn new(test: &str, names: bool) -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("grimscribe-app-{}-{test}", std::process::id()));
+        let folder = dir.join("game");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("001.SVG"), party(111)).unwrap();
+        fs::write(folder.join("002.SVG"), party(222)).unwrap();
+        let mut damaged = party(333);
+        damaged[0x52] ^= 1;
+        fs::write(folder.join("003.SVG"), damaged).unwrap();
+
+        let roots = Roots {
+            config: Some(dir.join("config")),
+            ..Roots::default()
+        };
+        paths::remember_folder(&roots, &folder).unwrap();
+        let game = GameWatch::default();
+        let running = game.clone();
+        let state = move || {
+            if running.is_running() {
+                GameState::Running
+            } else {
+                GameState::NotRunning
+            }
+        };
+        let env = Env {
+            roots,
+            backup_dir: dir.join("backups"),
+            writer: SafeWriter::with(dir.join("backups"), state, SystemTime::now),
+            game: game.clone(),
+            check_updates: false,
+        };
+        let ui = Harness::builder()
+            .with_size([1300.0, 1500.0])
+            .build_eframe(move |cc| {
+                let mut app = App::new(&cc.egui_ctx, env);
+                if names {
+                    app.names = game_data();
+                }
+                app
+            });
+        let mut window = Self {
+            ui,
+            scratch: Scratch { dir, game },
+        };
+        window.frames();
+        window
+    }
+
+    /// The window asks to be redrawn for as long as it is open, so it never settles by itself.
+    fn frames(&mut self) {
+        self.ui.run_steps(4);
+    }
+
+    fn click(&mut self, name: &str) {
+        self.ui.get_by_label(name).click();
+        self.frames();
+    }
+
+    fn click_button(&mut self, name: &str) {
+        self.ui.get_by_role_and_label(Role::Button, name).click();
+        self.frames();
+    }
+
+    /// Types a number into the field of this name.
+    fn number(&mut self, name: &str, value: &str) {
+        self.ui
+            .get_by_role_and_label(Role::SpinButton, name)
+            .click();
+        self.frames();
+        self.ui
+            .key_combination_modifiers(egui::Modifiers::COMMAND, &[Key::A]);
+        self.ui.event(egui::Event::Text(value.into()));
+        self.frames();
+        self.ui.key_press(Key::Enter);
+        self.frames();
+    }
+
+    fn sees(&self, text: &str) -> bool {
+        self.ui.query_all_by_label_contains(text).next().is_some()
+    }
+
+    fn is_disabled(&self, name: &str) -> bool {
+        self.ui
+            .get_by_role_and_label(Role::Button, name)
+            .accesskit_node()
+            .is_disabled()
+    }
+
+    fn file(&self, slot: u8) -> PathBuf {
+        self.scratch.dir.join("game").join(format!("{slot:03}.SVG"))
+    }
+
+    fn on_disk(&self, slot: u8) -> Save {
+        Save::open(fs::read(self.file(slot)).unwrap()).unwrap()
+    }
+
+    fn save(&self) -> &Save {
+        self.ui.state().session.as_ref().unwrap().save()
+    }
+}
+
+#[test]
+fn open_edit_save_and_restore() {
+    let mut w = Window::new("round", true);
+    assert!(w.sees("Pick a save on the left"));
+    assert!(w.sees("CORA") && w.sees("NPC"));
+    w.click_button("Slot 1");
+    assert!(w.is_disabled("Save changes") && w.is_disabled("Revert"));
+
+    w.number("Gold", "5000");
+    assert!(w.sees("Unsaved changes"));
+    assert_eq!(w.on_disk(1).gold(), 111);
+    w.click_button("Revert");
+    assert_eq!(w.save().gold(), 111);
+    assert!(!w.sees("Unsaved changes"));
+
+    w.number("Gold", "5000");
+    w.click_button("Save changes");
+    assert!(w.sees("Saved."));
+    assert_eq!(w.on_disk(1).gold(), 5000);
+    assert_eq!(w.on_disk(2).gold(), 222);
+
+    w.click_button("Backups");
+    assert!(w.sees("Backups of 001.SVG"));
+    w.click_button("Restore");
+    assert_eq!(w.on_disk(1).gold(), 111);
+    assert_eq!(w.save().gold(), 111);
+}
+
+#[test]
+fn unsaved_changes_are_not_dropped_without_asking() {
+    let mut w = Window::new("ask", true);
+    w.click_button("Slot 1");
+    w.number("Gold", "5000");
+    w.click_button("Slot 2");
+    assert!(w.sees("You have unsaved changes."));
+    w.click_button("Keep editing");
+    assert_eq!(w.save().gold(), 5000);
+    w.click_button("Slot 2");
+    w.click_button("Drop changes and open");
+    assert_eq!(w.save().gold(), 222);
+    // Without changes nobody asks.
+    w.click_button("Slot 1");
+    assert_eq!(w.save().gold(), 111);
+}
+
+#[test]
+fn closing_the_window_asks_too() {
+    let mut w = Window::new("close", true);
+    w.click_button("Slot 1");
+    w.number("Gold", "5000");
+    let close = |w: &mut Window| {
+        let input = w.ui.input_mut();
+        let id = input.viewport_id;
+        let info = input.viewports.entry(id).or_default();
+        info.events.push(egui::ViewportEvent::Close);
+        w.ui.step();
+        let commands = &w.ui.output().viewport_output[&id].commands;
+        let kept = commands.contains(&egui::ViewportCommand::CancelClose);
+        w.ui.input_mut()
+            .viewports
+            .entry(id)
+            .or_default()
+            .events
+            .clear();
+        w.frames();
+        kept
+    };
+    assert!(close(&mut w));
+    assert!(w.sees("Close Grimscribe and lose them?"));
+    w.click_button("Keep editing");
+    w.click_button("Revert");
+    assert!(!close(&mut w));
+}
+
+#[test]
+fn nothing_is_saved_while_the_game_runs() {
+    let mut w = Window::new("running", true);
+    w.click_button("Slot 1");
+    w.number("Gold", "5000");
+    w.scratch.game.set(GameState::Running);
+    w.frames();
+    assert!(w.sees("Grimoire is running."));
+    assert!(w.is_disabled("Save changes"));
+    w.scratch.game.set(GameState::NotRunning);
+    w.frames();
+    w.click_button("Save changes");
+    assert_eq!(w.on_disk(1).gold(), 5000);
+}
+
+#[test]
+fn a_damaged_save_is_read_only_in_every_tab() {
+    let mut w = Window::new("damaged", true);
+    w.click_button("Slot 3");
+    assert!(w.sees("Read only."));
+    for (tab, field) in [("Stats", "Gold"), ("Skills", "Raise to")] {
+        w.click_button(tab);
+        let node = w.ui.get_by_role_and_label(Role::SpinButton, field);
+        assert!(node.accesskit_node().is_disabled(), "{field}");
+    }
+    assert!(w.is_disabled("Raise") && w.is_disabled("Add skill"));
+    w.click_button("Advanced");
+    w.click("General (20)");
+    let node = w.ui.get_by_role_and_label(Role::SpinButton, "Level");
+    assert!(node.accesskit_node().is_disabled());
+}
+
+#[test]
+fn stats_keep_to_the_games_limits() {
+    let mut w = Window::new("stats", true);
+    w.click_button("Slot 1");
+    let strength = game_data().attribute_label(4);
+    w.number(&strength, "250");
+    w.number("Vitality maximum", "5000");
+    w.number("Magic maximum", "40");
+    w.number("Martial skill points", "12");
+    assert!(w.sees("+5 from worn items = 105"));
+    let r = w.save().character(0).unwrap();
+    assert_eq!(r.attribute(4).unwrap().base, 100);
+    assert_eq!(r.condition(VITALITY).unwrap().maximum, 999);
+    assert_eq!(r.condition(VITALITY).unwrap().current, 60);
+    assert_eq!(r.condition(MAGIC).unwrap().current, 40);
+    assert_eq!(r.martial_points(), 12);
+    // Only the first character was changed.
+    assert_eq!(
+        w.save().character(1).unwrap().attribute(4).unwrap().base,
+        50
+    );
+}
+
+#[test]
+fn levels_by_experience_and_by_number() {
+    let mut w = Window::new("levels", true);
+    w.click_button("Slot 1");
+    w.number("New level", "6");
+    // Class 2 of the made-up tables has steps of 1000, 2000, 3000 and so on from level 2.
+    w.click_button("Give experience for level 6");
+    let r = w.save().character(0).unwrap();
+    assert_eq!(
+        (r.level(), r.experience(), r.next_level_experience()),
+        (3, 11_000, 4000)
+    );
+
+    w.click("Set the level number only");
+    w.click_button("Set the number to 6");
+    let r = w.save().character(0).unwrap();
+    assert_eq!(
+        (r.level(), r.next_level_experience()),
+        (6, 4000 + 3000 + 4000 + 5000)
+    );
+}
+
+#[test]
+fn a_name_is_typed_in_capitals_and_never_empty() {
+    let mut w = Window::new("name", true);
+    w.click_button("Slot 1");
+    let field = |w: &mut Window, text: &str| {
+        w.ui.get_by_role_and_label(Role::TextInput, "Name").click();
+        w.frames();
+        w.ui.key_combination_modifiers(egui::Modifiers::COMMAND, &[Key::A]);
+        match text {
+            "" => w.ui.key_press(Key::Delete),
+            text => w.ui.event(egui::Event::Text(text.into())),
+        }
+        w.frames();
+    };
+    field(&mut w, "zoë the great");
+    assert_eq!(w.save().character(0).unwrap().name(), "ZO THE GREAT");
+    field(&mut w, "");
+    assert!(w.sees("A character needs a name"));
+    assert_eq!(w.save().character(0).unwrap().name(), "ZO THE GREAT");
+}
+
+#[test]
+fn skills_are_raised_forgotten_and_added() {
+    let mut w = Window::new("skills", true);
+    w.click_button("Slot 1");
+    w.click_button("Skills");
+    w.click_button("Raise");
+    let known = |w: &Window, n| {
+        let s = w.save().character(0).unwrap().skill(n).unwrap();
+        (s.category, s.base)
+    };
+    assert_eq!((known(&w, 7), known(&w, 9)), ((1, 50), (2, 80)));
+    let name = game_data().skill_label(9);
+    w.click_button(&format!("Forget {name}"));
+    assert_eq!(known(&w, 9), (0, 0));
+
+    // Of the made-up skills only number 49 has a category.
+    w.ui.state_mut().state.new_skill = 49;
+    w.frames();
+    w.number("New skill base", "30");
+    w.click_button("Add skill");
+    assert_eq!(known(&w, 49), (3, 30));
+}
+
+#[test]
+fn advanced_refuses_what_doesnt_fit() {
+    let mut w = Window::new("advanced", true);
+    w.click_button("Slot 1");
+    w.click_button("Advanced");
+    w.click("General (20)");
+    w.number("Level", "300");
+    assert!(w.sees("300 doesn't fit"));
+    assert_eq!(w.save().character(0).unwrap().level(), 3);
+    w.number("Level", "200");
+    assert_eq!(w.save().character(0).unwrap().level(), 200);
+}
+
+#[test]
+fn everything_works_without_the_games_tables() {
+    let mut w = Window::new("numbers", false);
+    w.click_button("Slot 1");
+    assert!(w.sees("Changing the level needs"));
+    w.number("Attribute 4", "70");
+    assert_eq!(
+        w.save().character(0).unwrap().attribute(4).unwrap().base,
+        70
+    );
+    w.click_button("Skills");
+    assert!(w.sees("Adding a skill needs"));
+    w.number("Skill 7", "33");
+    assert_eq!(w.save().character(0).unwrap().skill(7).unwrap().base, 33);
+}
+
+#[test]
+fn a_slot_whose_file_is_gone_says_so() {
+    let mut w = Window::new("gone", true);
+    w.click_button("Slot 1");
+    w.number("Gold", "5000");
+    w.click_button("Save changes");
+    fs::remove_file(w.file(1)).unwrap();
+    w.click_button("Rescan");
+    assert!(w.sees("The save is gone, but 1 of its backups"));
+}
+
+#[test]
+fn settings_are_remembered() {
+    let mut w = Window::new("settings", true);
+    w.ui.get_by_label("Theme").click();
+    w.frames();
+    w.click("Light");
+    let roots = &w.ui.state().env.roots;
+    assert_eq!(paths::setting(roots, "theme").unwrap(), "light");
+    assert!(paths::remembered_folder(roots).is_some());
+}

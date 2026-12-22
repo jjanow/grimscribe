@@ -1,5 +1,6 @@
-//! Everything of Grimscribe but its window. It knows nothing about the window, so all of it can be tested without one.
+//! Grimscribe. Only [`app`] knows about the window; everything else can be used and tested without one.
 
+pub mod app;
 pub mod backup;
 pub mod edit;
 pub mod fields;

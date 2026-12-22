@@ -80,6 +80,11 @@ impl GameData {
         GameData(load(folder))
     }
 
+    /// No game at hand.
+    pub fn none() -> GameData {
+        GameData(Err(Problem::NoProgram))
+    }
+
     pub fn tables(&self) -> Option<&Tables> {
         self.0.as_ref().ok()
     }

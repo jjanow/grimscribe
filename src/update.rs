@@ -19,12 +19,16 @@ pub const RELEASES_URL: &str = "https://github.com/jjanow/grimscribe/releases";
 /// Prefix of the staging folder created next to the program while installing.
 const STAGING_PREFIX: &str = ".grimscribe-update-";
 
-/// The running version. `GRIMSCRIBE_FAKE_VERSION` overrides it for testing the update path.
-pub fn current_version() -> String {
+/// The version in `GRIMSCRIBE_FAKE_VERSION`, for trying out an update.
+pub fn fake_version() -> Option<String> {
     std::env::var("GRIMSCRIBE_FAKE_VERSION")
         .ok()
         .filter(|v| parse_version(v).is_some())
-        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
+}
+
+/// The running version.
+pub fn current_version() -> String {
+    fake_version().unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
 }
 
 /// `v1.2.3`, `1.2.3` or `1.2.3-rc1` → (1, 2, 3). Missing minor/patch count as 0.

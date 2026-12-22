@@ -14,6 +14,11 @@ pub(crate) fn class_with_steps(steps: [i32; STEPS]) -> Class {
     }
 }
 
+/// The made-up tables as the window gets them.
+pub(crate) fn game_data() -> GameData {
+    GameData(Ok(Fixture::new().read().unwrap()))
+}
+
 /// The unencoded parts of a data pack.
 struct Fixture {
     texts: Vec<Vec<String>>,

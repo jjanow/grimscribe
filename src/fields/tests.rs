@@ -128,9 +128,9 @@ fn fields_and_gaps_make_up_the_record() {
             Kind::Bits { shift, width } => (((1u16 << width) - 1) << shift) as u8,
             _ => 0xFF,
         };
-        for at in f.offset..f.offset + f.size() {
-            assert_eq!(owned[at] & mask, 0, "{f:?} overlaps");
-            owned[at] |= mask;
+        for bits in &mut owned[f.offset..f.offset + f.size()] {
+            assert_eq!(*bits & mask, 0, "{f:?} overlaps");
+            *bits |= mask;
         }
     }
     let gaps: usize = undecoded().iter().map(|(_, length)| length).sum();
