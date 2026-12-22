@@ -130,15 +130,16 @@ fn prepare(
     with_items: bool,
     tables: Option<&Tables>,
 ) -> Result<(), FieldError> {
-    let mut changed = false;
+    let mut worn = false;
     for n in gear::PLACES {
         let item = r.view().worn(n).unwrap_or_default();
         if !item.is_empty() && (!with_items || item.is_critical()) {
             r.set_worn(n, Item::default())?;
-            changed = true;
         }
+        worn |= !r.view().worn(n).unwrap_or_default().is_empty();
     }
-    if changed {
+    // Also with everything still on: a character fresh from the Library has its load limit where the weight goes.
+    if tables.is_some() || !worn {
         gear::recompute(r, tables)?;
     }
     Ok(())

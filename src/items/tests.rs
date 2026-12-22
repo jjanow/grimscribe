@@ -6,13 +6,14 @@ const ARROWS: u16 = 30;
 const KEY: u16 = 31;
 const WAND: u16 = 32;
 const CLAW: u16 = 33;
+const UNFINISHED: u16 = 34;
 
 fn tables() -> Tables {
     let data = game_data_with(|tables| {
         let mut put = |id: u16, item: ItemType| tables.items[usize::from(id)] = item;
         let any = |name: &str| ItemType {
             name: name.into(),
-            kind: 5,
+            kind: 0,
             class: 3,
             ..ItemType::default()
         };
@@ -37,6 +38,13 @@ fn tables() -> Tables {
                 charges: (3, 9),
                 magical: true,
                 ..any("Wand")
+            },
+        );
+        put(
+            UNFINISHED,
+            ItemType {
+                unidentified_name: "*".into(),
+                ..any("Bow")
             },
         );
         put(
@@ -72,6 +80,7 @@ fn items_are_added_until_the_slots_are_full() {
     let tables = tables();
     let mut save = empty_save();
     assert!(add(&mut save, CLAW, &tables).is_err());
+    assert!(add(&mut save, UNFINISHED, &tables).is_err());
     assert!(add(&mut save, 5000, &tables).is_err());
     for n in 0..PARTY_ITEMS {
         assert_eq!(add(&mut save, WAND, &tables), Ok(n));

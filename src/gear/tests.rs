@@ -198,6 +198,7 @@ fn what_doesnt_work_changes_nothing() {
     put_on(&mut file, 0, Source::Slot(0), tables).unwrap();
     let new = |id: u16| Source::New(crate::items::new_item(id, &tables.items[usize::from(id)]));
     put_on(&mut file, 0, new(SHIELD), tables).unwrap();
+    assert!(file.as_save().unwrap().knows_item(SHIELD));
     for n in 0..PARTY_ITEMS {
         give(&mut file, n, GREATSWORD);
     }

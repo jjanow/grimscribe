@@ -7,6 +7,7 @@ use std::path::Path;
 
 use grimscribe::document::{Document, Kind};
 use grimscribe::gear;
+use grimscribe::items;
 use grimscribe::paths::{self, Roots};
 use grimscribe::race;
 use grimscribe::record::RecordMut;
@@ -52,6 +53,8 @@ fn a_real_install_has_names_and_rules() {
     });
     assert_eq!((same.len(), other.len()), (50, 4));
 
+    // All that aren't offered are the 118 ways monsters and bare hands hit, and one unfinished bow.
+    assert_eq!(items::catalogue(tables).count(), 1023 - 119);
     for item in &tables.items {
         assert!(usize::from(item.kind) < tables.item_kinds.len());
         assert!(usize::from(item.class) < tables.item_classes.len());

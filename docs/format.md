@@ -51,6 +51,7 @@ at the next save (game). The editor checks both and rewrites both.
 | 0x0000 | 8 character records of 0x43C bytes | real |
 | 0x48F0 | 100 party item slots of 8 bytes | real |
 | 0x8BE2 | one bit per item type: quest-critical | notes |
+| 0x8B62 | one bit per item type: known to the party. Without it even an identified copy is called `?Sword?` | game |
 | 0xA389 | party gold, 4 bytes, signed | game: matches the screen, and an edit shows |
 
 Dismissed characters: 8 records of 0x43C bytes at file offset 0x13018, in use when flag bit 1 is set
@@ -85,8 +86,15 @@ base and percents, experience. Conditions are read as signed, not checked in the
 | 0x040 + 11n | condition n: 2-byte current, minimum, maximum, then timer bytes. 1 hitpoints, 2 spirit, 3 vitality, 4 magic, 5 is the load, the others ailments and spells at work; 17 is poison. One never had has minimum 0, maximum 100 and its timers | game for 1, 16, 17, 19, 22 and 24, real for 2 to 4 |
 | 0x195 + 4n | attribute n, 1 to 11: base, two percent modifiers, item bonus. Order: INT WIS WIL STR CON SPE AGI FEL DEV MET DES | real |
 | 0x209 + 4n | skill n, 0 to 49 (0 = racial power): base, item bonus, other bonus, flags (bits 0 and 1 category, 0 = unknown; 2 to 6 training points; 7 improved). A skill is known when its category isn't 0; one never learned is four zeros | real; a skill added with category and base shows on the sheet and works: game |
-| 0x2DD + 12n | worn item n, 0 to 10: item record. The 4 bytes before it (0x2D9 + 12n) belong to it: the third is the item's armour, worked out at loading; the others `[?]` | game |
+| 0x2DD + 12n | worn item n, 0 to 10: item record. The 4 bytes before it (0x2D9 + 12n) belong to it: for places 1 to 7 the chance to be hit there and the name of the body part, then the item's armour, worked out at loading, and the race's armour | game; the first two and the last: code, real |
 | 0x35D | known spells, one bit per spell id: bit `id & 7` of byte `id >> 3`, ids 1 to 199 | game |
+| 0x037 to 0x03A | armour from race, class, conditions and items, signed | code; real |
+| 0x03E, 0x03F | to-hit from conditions and from items, signed | code; real |
+| 0x1C5 + 4n | resistance n, 1 to 16: base, item bonus, from spells, percent from conditions | code; real |
+| 0x2D1 | natural weapon, an item record | code; real |
+| 0x3ED to 0x3EF | racial power: spell (0 = none), `[?]`, strength | code; real |
+| 0x3FE, 0x400 | starting age and highest age of the race, 2 bytes each | code |
+| 0x410 | 4-byte Library number, see there | code; game |
 | 0x3EC | portrait number (1 to 40; 42 to 81 are the portraits mod's) | notes |
 | 0x3F7 | NPC number, 0 for a created character | real |
 | 0x3F8 | spells left to learn, 2 bytes | notes |
@@ -123,11 +131,16 @@ Hitpoint, vitality and magic maxima are stored, so they can be edited (unlike in
 | File offset | What | Evidence |
 | --- | --- | --- |
 | 0x00000 | 100 character records; an empty slot is all zero at the name | real |
-| 0x1A770 | 48 bytes: 12 numbers `[?]`, probably how many there are and who is in the chosen party | |
-| 0x1A7A0 | 8 party names of 50 bytes, the last one cut short | real |
-| last 4 bytes | checksum: sum of all bytes before it | real, one file |
+| 0x1A770 | 4 bytes: the last character number given out | code; real |
+| 0x1A774 | 4 bytes: how often a party was stored | code; real |
+| 0x1A778 | 4 bytes `[?]`, 0 | |
+| 0x1A77C + 50n | remembered party n, 0 to 7: 8 character numbers of 4 bytes, the count at 0x1A774 when it was stored (0 = never), then its name; the last name is cut short by the checksum | code; real |
+| last 4 bytes | checksum: sum of all bytes before it | real |
 
-Whether the game checks this checksum is `[?]`; the editor keeps it right.
+The game refuses a file of another length (code) or with a wrong checksum: "Character Library Checksum Failed!", and the Library stays
+shut (game). A place is taken when the character's number (record offset 0x410) isn't 0; the characters fill the first places without a
+gap. A new one gets the next number. The number stays with the character in a game; an NPC has 0. Joining a party copies the record and sets
+flag bit 1 (code). Creation leaves the load limit, not the weight, at 0x026 (code; real); the game works it out at loading.
 
 ## Names and rules: `BUNDLE-Z.RSF` and `Grimoire.exe`
 
@@ -183,7 +196,12 @@ In the tables below the values are real; the last column says how the meaning is
 | 0x00 | 2-byte flags: bit 2 two-handed, bit 9 stacks by quantity | notes |
 | 0x02 | 2 bytes: bit race - 1 = this race may wear it; bit 14 = not for males | code |
 | 0x04 | 2 bytes: bit class - 1 = this class may wear it | code |
-| 0x06, 0x07 | kind, class; 0 = none | notes |
+| 0x06, 0x07 | kind, class. Kind is 0 for potions, keys and much else; class is 0 only for the 118 natural weapons | real |
+| 0x09 | kind of bag, 0 = none | notes |
+| 0x10, 0x13, 0x16 | attribute, resistance and skill it adds to (1 byte), then how much (2, 2 and 1 bytes) | code; real |
+| 0x20 | 2-byte flags: bit 15 stacks by charges | notes; game |
+| 0x25, 0x27 | armour and to-hit, 2 bytes each | code; real |
+| 0x2B | damage: dice, sides | notes |
 | 0x08 | skill used with it; 0 = none | notes |
 | 0x0A | worn item slot, the same number as in the character record; 0 = can't be worn | code |
 | 0x22 | 2-byte weight in tenths of a pound, for one | notes |
@@ -203,11 +221,22 @@ In the tables below the values are real; the last column says how the meaning is
 
 A class can choose a spell from the level "first spell level + circle - 1", with the lowest circle among its books. (code)
 
+### Worn items
+
+The game lets a character wear an item by race, class and sex, and if nothing cursed is in its place; it asks for nothing else (code).
+Putting on copies the curse level to flag bits 20 to 22 of the copy, and then everything worn is added up again (code). `gear.rs` does the
+same sum: on 23 real characters it gives every stored byte again (real).
+
 ### Races, classes, skills and experience: `GPC.DBS`
 
 | Offset | What | Meaning |
 | --- | --- | --- |
 | 0x5F x race + 0x02 | 10 bytes: attributes 1 to 10 at the start; a level gained raises lower ones to these | notes |
+| 0x5F x race + 0x00 | 2 bytes: natural armour | code; real |
+| + 0x0C | 16 resistances of 2 bytes; a new character has them changed by the class percent below | code; real |
+| + 0x2D, + 0x35 | names of 7 parts of the body, and the chance to be hit there | code; real |
+| + 0x3C, + 0x3E | natural weapon (2 bytes), 15 class percents of 2 bytes | code; real |
+| + 0x5C, + 0x5D | a resistance with a limit, and the limit (2 bytes) | code; real |
 | 0x5F0 + 0xDB x class | the class's record, with the next six fields | code |
 | + 0x75 | 10 bytes: minimums of attributes 1 to 10; 0 = none | notes |
 | + 0x87 | spell books, bit book - 1 | code |
@@ -223,3 +252,11 @@ A class can choose a spell from the level "first spell level + circle - 1", with
 Reaching level L adds one step to the experience needed for the next level: step number L - 2, counted from 0 and kept
 within 0 to 7, plus 5 percent of it for each level above 9, rounded down. (code) A new character needs the first step.
 (notes)
+
+The racial powers of races 6 to 14 are in the first row of `SPELLGRP.DBS`: spell at race - 1, strength at 0x2F + race, a third number `[?]`
+at 0x1F + race. (code; real)
+
+### Portraits
+
+`MP001.BMP` to `MP040.BMP` for men, `FP...` for women, `NP001` to `NP033` for recruited characters. Not Windows bitmaps: width and height
+(70, 70; 2 bytes each), 5 bytes, then a byte per pixel, bottom row first. The colours are in `TRUERGB.PAL`, 256 of three 6-bit values. (real)

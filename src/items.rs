@@ -9,9 +9,10 @@ use crate::save::{PARTY_ITEMS, Save};
 /// The game's own stacks stop here.
 const HIGHEST: u8 = 254;
 
-/// Whether it is something a party can have. The table also holds what monsters fight with, and unused numbers.
+/// Whether it is something a party can have. The table also holds what monsters fight with, which has no class, and one
+/// thing left unfinished, a bow called `*`. Potions, keys and much else have no kind.
 pub fn is_real(kind: &ItemType) -> bool {
-    kind.kind != 0 && kind.class != 0 && !kind.name.is_empty()
+    kind.class != 0 && !kind.name.is_empty() && kind.unidentified_name != "*"
 }
 
 /// The numbers and definitions of all items worth offering.

@@ -2,6 +2,9 @@
 
 Newest first. The last session is in PLAN.md.
 
+s5 (2026-12-21): 2.7 and all of Stage 3 finished. The editor's class change gave the same record as the game's own, and its
+revive sets the fields the game's does. The release now waits for Stages 4 and 5 (user). Next: 4.1.
+
 s4 (2026-12-21): 2.1 to 2.5 finished and 2.6 prepared. In the game, experience for three levels gave exactly three, and an added
 skill worked where the character had failed without it. The game has no highest level. Next: the go for 2.6, then 3.1.
 

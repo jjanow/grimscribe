@@ -8,9 +8,17 @@
 //!   savetool profession FILE CHARACTER CLASS FOLDER [keep]
 //!                                change profession as the game does it, or keeping the level; the rules are read
 //!                                from the game in FOLDER, CHARACTER counts from 0
-//!   savetool force-set, force-heal, force-profession ...   the same without the check that the game is closed
+//!   savetool gear FILE FOLDER EDIT...
+//!                                items and looks, by the rules of the game in FOLDER: `add=ITEM`, `identify=SLOT`,
+//!                                `wear=WHO,SLOT`, `new=WHO,ITEM`, `off=WHO,PLACE`, `race=WHO,RACE`, `sex=WHO,SEX`,
+//!                                `portrait=WHO,NUMBER`
+//!   savetool copy FROM WHO TO PLACE [bare]
+//!                                copy a character between saves and the Library; PLACE is `new` or who to replace
+//!   savetool force-set, force-heal, force-profession, force-gear, force-copy ...   the same without the check that the game is closed
 //!   savetool names FOLDER KIND NUMBER...   names from the game's files; KIND is item, spell, skill, race or class
 //!   savetool game                is the game running?
+//!
+//! FILE can be RPG100.LIB as well.
 //!
 //! Keys: `gold`, `item.SLOT` (id,charges,quantity,flags), and per character `N.name`, `N.xp`, `N.next`, `N.alive`,
 //! `N.attr.A`, `N.attrbonus.A`, `N.level`, `N.skill.S`, `N.skillcat.S`, `N.skillbonus.S`, `N.cur.C`, `N.max.C`, `N.spell.ID`, `N.worn.PLACE` (N from 0; yes/no as 1/0).
@@ -21,14 +29,19 @@ use std::process::ExitCode;
 use std::time::SystemTime;
 
 use grimscribe::backup::{self, GameState, SafeWriter};
+use grimscribe::document::{Document, Kind};
+use grimscribe::gear::{self, Source};
 use grimscribe::heal;
+use grimscribe::items;
 use grimscribe::paths::{self, Roots};
 use grimscribe::profession::{self, Way};
+use grimscribe::race;
 use grimscribe::record::{
     Item, LAST_ATTRIBUTE, LAST_CONDITION, LAST_SKILL, LAST_SPELL, LAST_WORN, RECORD_SIZE, Record,
 };
 use grimscribe::rules::GameData;
 use grimscribe::save::{PARTY_ITEMS, PARTY_SIZE, Save};
+use grimscribe::transfer::{self, Place};
 
 const GAME_BLOCK: usize = 0x4063;
 const ITEMS: usize = GAME_BLOCK + 0x48F0;
@@ -41,7 +54,12 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match args[..] {
-        ["show", file] => load(file).map(|(bytes, save)| show(&bytes, &save)),
+        ["show", file] => load(file).map(|(bytes, file)| match file.as_save() {
+            Some(save) => show(&bytes, save),
+            None => file
+                .characters()
+                .for_each(|(n, r)| character(&format!("library {n}"), &r)),
+        }),
         ["diff", a, b] => diff(a, b),
         ["set", file, ref edits @ ..] if !edits.is_empty() => set(file, edits, backup::game_state),
         ["force-set", file, ref edits @ ..] if !edits.is_empty() => {
@@ -59,6 +77,16 @@ fn main() -> ExitCode {
         ["force-profession", file, who, class, folder, ref way @ ..] => {
             profession(file, [who, class, folder], way, || GameState::NotRunning)
         }
+        ["gear", file, folder, ref edits @ ..] => gear(file, folder, edits, backup::game_state),
+        ["force-gear", file, folder, ref edits @ ..] => {
+            gear(file, folder, edits, || GameState::NotRunning)
+        }
+        ["copy", from, who, to, place, ref bare @ ..] => {
+            copy([from, who, to, place], bare.is_empty(), backup::game_state)
+        }
+        ["force-copy", from, who, to, place, ref bare @ ..] => {
+            copy([from, who, to, place], bare.is_empty(), || GameState::NotRunning)
+        }
         ["names", folder, kind, ref numbers @ ..] => names(folder, kind, numbers),
         ["game"] => {
             println!("{:?}", backup::game_state());
@@ -75,9 +103,9 @@ fn main() -> ExitCode {
     }
 }
 
-fn load(file: &str) -> Res<(Vec<u8>, Save)> {
+fn load(file: &str) -> Res<(Vec<u8>, Document)> {
     let bytes = fs::read(file)?;
-    let save = Save::open(bytes.clone()).map_err(|e| e.to_string())?;
+    let save = Document::open(Kind::of(Path::new(file)), bytes.clone())?;
     Ok((bytes, save))
 }
 
@@ -268,11 +296,11 @@ fn heal(file: &str, what: &[&str], game: fn() -> GameState) -> Res<()> {
                     let n: usize = n.parse()?;
                     (n..n + 1, action)
                 }
-                None => (0..PARTY_SIZE, *text),
+                None => (0..save.places(), *text),
             };
             let one = who.len() == 1;
             for n in who {
-                if save.character(n).is_none_or(|r| r.is_empty()) {
+                if save.character(n).is_none() {
                     if one {
                         return Err(format!("{text}: nobody there").into());
                     }
@@ -332,14 +360,75 @@ fn profession(
     })
 }
 
+fn gear(file: &str, folder: &str, edits: &[&str], game: fn() -> GameState) -> Res<()> {
+    let data = GameData::load(&paths::open_folder(&Roots::default(), Path::new(folder))?);
+    let tables = data.tables().ok_or("no tables")?;
+    rewrite(file, game, |save| {
+        for edit in edits {
+            let (what, value) = edit.split_once('=').ok_or("an edit is WHAT=VALUE")?;
+            let numbers: Vec<usize> = value.split(',').map(str::parse).collect::<Result<_, _>>()?;
+            let done = match (what, &numbers[..]) {
+                ("add", &[id]) => {
+                    let save = save.as_save_mut().map_err(|e| e.to_string())?;
+                    items::add(save, id.try_into()?, tables).map(|slot| println!("slot {slot}"))
+                }
+                ("identify", &[slot]) => {
+                    items::identify(save.as_save_mut().map_err(|e| e.to_string())?, slot)
+                }
+                ("wear", &[who, slot]) => gear::put_on(save, who, Source::Slot(slot), tables),
+                ("new", &[who, id]) => {
+                    let kind = tables.items.get(id).ok_or("no such item")?;
+                    let item = items::new_item(id.try_into()?, kind);
+                    gear::put_on(save, who, Source::New(item), tables)
+                }
+                ("off", &[who, place]) => gear::take_off(save, who, place, Some(tables)),
+                ("race" | "sex" | "portrait", &[who, value]) => {
+                    let mut r = save.character_mut(who).map_err(|e| e.to_string())?;
+                    let value = value.try_into()?;
+                    match what {
+                        "race" => {
+                            let after = race::change(&r.view(), tables, value);
+                            r.replace(&after.ok_or("no such race")?);
+                        }
+                        "sex" => r.set_sex(value),
+                        _ => r.set_portrait(value),
+                    }
+                    Ok(())
+                }
+                _ => return Err(format!("{edit}: unknown").into()),
+            };
+            done.map_err(|e| format!("{edit}: {e}"))?;
+        }
+        Ok(())
+    })
+}
+
+fn copy([from, who, to, place]: [&str; 4], with_items: bool, game: fn() -> GameState) -> Res<()> {
+    let (_, source) = load(from)?;
+    let who = source.character(who.parse()?).ok_or("nobody there")?;
+    let copied = transfer::copy(&who)?;
+    let place = match place {
+        "new" => Place::New,
+        n => Place::Over(n.parse()?),
+    };
+    let folder = Path::new(to).parent().unwrap_or(Path::new("."));
+    let data = GameData::load(&paths::open_folder(&Roots::default(), folder)?);
+    rewrite(to, game, |file| {
+        let at = transfer::paste(file, &copied, place, with_items, data.tables())?;
+        println!("{} is in place {at}", copied.name);
+        Ok(())
+    })
+}
+
 fn rewrite(
     file: &str,
     game: fn() -> GameState,
-    edit: impl FnOnce(&mut Save) -> Res<()>,
+    edit: impl FnOnce(&mut Document) -> Res<()>,
 ) -> Res<()> {
     let path = Path::new(file);
     let opened = backup::open(path).map_err(|e| e.message)?;
-    let mut save = Save::open(opened.bytes.clone()).map_err(|e| e.to_string())?;
+    let kind = Kind::of(path);
+    let mut save = Document::open(kind, opened.bytes.clone())?;
     edit(&mut save)?;
     let bytes = save.to_bytes().map_err(|e| e.to_string())?;
     let backups = path
@@ -348,8 +437,9 @@ fn rewrite(
         .join("savetool-backups");
     let written = SafeWriter::with(backups, game, SystemTime::now)
         .write(path, &opened.fingerprint, &bytes, &|b| {
-            let save = Save::open(b.to_vec()).map_err(|e| e.to_string())?;
-            save.problem().map_or(Ok(()), |p| Err(p.to_string()))
+            Document::open(kind, b.to_vec())?
+                .problem()
+                .map_or(Ok(()), Err)
         })
         .map_err(|e| format!("{:?}: {}", e.kind, e.message))?;
     println!("written, backup {}", written.backup.display());
@@ -369,14 +459,21 @@ fn item(value: &str) -> Res<Item> {
     })
 }
 
-fn apply(save: &mut Save, key: &str, value: &str) -> Res<()> {
+fn apply(save: &mut Document, key: &str, value: &str) -> Res<()> {
     let parts: Vec<&str> = key.split('.').collect();
     match parts[..] {
-        ["gold"] => return Ok(save.set_gold(value.parse()?).map_err(|e| e.to_string())?),
+        ["gold"] => {
+            return Ok(save
+                .as_save_mut()
+                .and_then(|save| save.set_gold(value.parse().unwrap_or(0)))
+                .map_err(|e| e.to_string())?);
+        }
         ["item", slot] => {
             let item = item(value)?;
+            let slot = slot.parse()?;
             return Ok(save
-                .set_party_item(slot.parse()?, item)
+                .as_save_mut()
+                .and_then(|save| save.set_party_item(slot, item))
                 .map_err(|e| e.to_string())?);
         }
         _ => {}

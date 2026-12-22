@@ -118,6 +118,9 @@ pub fn put_on(
         let done = (|| {
             if let Some(slot) = from {
                 save.set_party_item(slot, Item::default())?;
+            } else {
+                // Or its name would stay unknown, although this copy is identified.
+                save.set_knows_item(item.id)?;
             }
             free.iter()
                 .zip(&old)

@@ -12,11 +12,16 @@ A character editor for **Grimoire: Heralds of the Winged Exemplar** save files.
 - **Profession:** crafts, professions held before, and a change of profession: as the game does it, back at level 1, or keeping
   level and attributes. Every change is shown before it is made.
 - **Health:** fill the bars, clear ailments, revive the dead, for one character or the whole party.
+- **Equipment:** take worn items off, put on others from the party's items or new ones. Only what the character may wear is offered.
+- **Inventory:** add, remove and identify the party's items, change quantities and charges, and see who can wear what. Items a quest
+  needs are locked at first.
+- **Appearance:** portrait, race and sex.
+- **Library:** edit the characters you start new games with, and copy characters between saves and the Library.
 - **Advanced:** every decoded number of the character record.
 - **A backup on every save**, and it refuses to save while the game is running.
 - Reads names and rules from your own copy of the game. No game files are included here.
 
-Items and Library characters are planned: see [PLAN.md](PLAN.md).
+There is no release yet: see [PLAN.md](PLAN.md).
 
 ## Download
 
