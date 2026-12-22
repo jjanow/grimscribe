@@ -34,9 +34,8 @@ Finished, but for the release (2.6), which comes last; see done.md.
 
 ## Last: the release
 
-**2.6 First release.** Waits until every stage is done (user, s5); no CI run before that, trial runs included. Prepared in s4 as 0.1.0: version number, README, notes in `docs/release-notes/v0.1.0.md`, workflow checked with
+**2.6 First release.** Waits until every stage is done (user, s5); no CI run before that, trial runs included. It is 1.0.0 (user, s7), with notes in `docs/release-notes/v1.0.0.md`, workflow checked with
 actionlint, Linux build and package steps run by hand, Windows and macOS code compiled as a check only.
-- Before it: bring README and release notes up to date, and choose the version number.
 - First a manual run of the workflow, once the user agrees: its Windows and macOS jobs have never run, and a tag whose build
   fails would have to be deleted again. A manual run publishes nothing.
 - The tag: the user agreed in s6 to a release at the end of Stages 4 and 5 if no problems turn up.

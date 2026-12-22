@@ -6,7 +6,7 @@ use crate::heal;
 use crate::items;
 use crate::record::{FieldError, Item, RECORD_SIZE, Record, RecordMut};
 use crate::rules::Tables;
-use crate::save::PARTY_ITEMS;
+use crate::save::{ITEM_KINDS, PARTY_ITEMS};
 
 /// A character taken along, with everything in its record.
 #[derive(Debug, Clone)]
@@ -127,6 +127,8 @@ pub fn paste(
             let known: Vec<u16> = worn(&r.view())
                 .filter(|i| i.is_identified())
                 .map(|i| i.id)
+                // A damaged record can hold any number. Nothing may fail after the first write below.
+                .filter(|&id| id < ITEM_KINDS)
                 .collect();
 
             let old: Vec<Item> = match place {

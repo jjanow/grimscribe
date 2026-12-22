@@ -167,6 +167,22 @@ fn what_a_replaced_character_wears_goes_to_the_party() {
     assert_eq!(party.character(1).unwrap().name(), "ANNA");
 }
 
+#[test]
+fn an_impossible_item_doesnt_stop_a_copy_halfway() {
+    let mut from = save(1);
+    let mut r = from.character_mut(0).unwrap();
+    r.set_worn(3, item(5000, 1 << 25)).unwrap();
+    let copied = copy_of(&from, 0);
+    let mut to = needing(&[]);
+    let party = to.as_save_mut().unwrap();
+    party.set_party_item(0, Item::default()).unwrap();
+    let mut r = party.character_mut(0).unwrap();
+    r.set_worn(3, item(7, 0)).unwrap();
+    assert_eq!(paste(&mut to, &copied, Place::Over(0), true, None), Ok(0));
+    assert_eq!(to.character(0).unwrap().worn(3).unwrap().id, 5000);
+    assert_eq!(to.as_save().unwrap().party_item(0), Some(item(7, 0)));
+}
+
 /// A save with one character that knows no item, where quests need just these.
 fn needing(ids: &[usize]) -> Document {
     let mut bytes = save(1).to_bytes().unwrap();

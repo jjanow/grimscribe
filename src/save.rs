@@ -28,7 +28,7 @@ const GOLD: usize = GAME + 0xA389;
 const KNOWN_ITEMS: usize = GAME + 0x8B62;
 const CRITICAL_ITEMS: usize = GAME + 0x8BE2;
 /// Item numbers have room for this many bits in both.
-const ITEM_KINDS: u16 = 1024;
+pub const ITEM_KINDS: u16 = 1024;
 /// Where the fixed blocks end and the container list starts.
 const CONTAINERS: usize = 0x20EE5;
 
