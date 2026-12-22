@@ -118,8 +118,33 @@ impl App {
         }
     }
 
-    /// Reads the list of saves again.
+    /// Reads the list of saves again. If the open one was changed by another program, it is opened again, or marked
+    /// as outdated while there are unsaved changes.
     pub(super) fn refresh(&mut self) {
+        self.read_slots();
+        self.outdated = false;
+        let Some(session) = self.session.as_ref().filter(|s| s.changed_on_disk()) else {
+            return;
+        };
+        if session.is_dirty() {
+            self.outdated = true;
+            return;
+        }
+        let path = session.path().to_owned();
+        self.open(&path);
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|s| !s.save().is_read_only() && !s.changed_on_disk())
+        {
+            self.say(format!(
+                "{} was written again, so it was reloaded.",
+                file_name(&path)
+            ));
+        }
+    }
+
+    fn read_slots(&mut self) {
         self.looked = Instant::now();
         self.slots.clear();
         let Some(folder) = self.folders.get(self.folder) else {

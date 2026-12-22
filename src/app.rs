@@ -148,6 +148,8 @@ pub struct App {
     slots: Vec<saves::Slot>,
     looked: Instant,
     session: Option<Session>,
+    /// The open file was changed by another program while there are unsaved changes.
+    outdated: bool,
     /// The chosen character's place in the party.
     who: usize,
     tab: Tab,
@@ -194,6 +196,7 @@ impl App {
             slots: Vec::new(),
             looked: Instant::now(),
             session: None,
+            outdated: false,
             who: 0,
             tab: Tab::Stats,
             state: TabState {
@@ -245,6 +248,7 @@ impl App {
     }
 
     fn go(&mut self, ctx: &egui::Context, what: Pending) {
+        self.pending = None;
         match what {
             Pending::Open(path) => self.open(&path),
             Pending::Folder(folder) => {
@@ -267,6 +271,7 @@ impl App {
             Ok(session) => {
                 let problem = session.save().problem();
                 self.session = Some(session);
+                self.outdated = false;
                 self.backups = None;
                 self.choose(self.who);
                 let name = saves::file_name(path);
@@ -312,6 +317,11 @@ impl App {
 
     fn revert(&mut self) {
         if let Some(session) = &mut self.session {
+            if self.outdated {
+                // The state that was opened is gone from the disk; show what is there now.
+                let path = session.path().to_owned();
+                return self.open(&path);
+            }
             session.revert();
             self.choose(self.who);
             self.say("Changes dropped.");
@@ -466,6 +476,16 @@ impl App {
         let Some(session) = &self.session else { return };
         let save = session.save();
         let mut chosen = None;
+        let mut reload = false;
+        if self.outdated {
+            ui.horizontal(|ui| {
+                let text =
+                    "This save was written again, probably by the game, since you opened it.";
+                ui.label(RichText::new(text).color(bad(ui)));
+                reload = ui.button("Reload").clicked();
+            });
+        }
+        let path = session.path().to_owned();
         ui.horizontal_wrapped(|ui| {
             for n in 0..PARTY_SIZE {
                 let Some(r) = save.character(n).filter(|r| !r.is_empty()) else {
@@ -523,6 +543,9 @@ impl App {
         if let Some(who) = chosen {
             self.choose(who);
         }
+        if reload {
+            self.request(ui.ctx(), Pending::Open(path));
+        }
     }
 
     fn pending_dialog(&mut self, ctx: &egui::Context) {
@@ -571,10 +594,17 @@ impl App {
     /// One frame of the whole window.
     pub fn show(&mut self, ui: &mut Ui) {
         ui.ctx().request_repaint_after(Duration::from_secs(2));
-        if ui.input(|i| i.viewport().close_requested()) && self.is_dirty() && !self.closing {
-            ui.ctx()
-                .send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.pending = Some(Pending::Close);
+        if ui.input(|i| i.viewport().close_requested()) {
+            let stay = egui::ViewportCommand::CancelClose;
+            if self.updates.is_installing() {
+                // Stopping between its two renames would leave no program to start.
+                ui.ctx().send_viewport_cmd(stay);
+                self.closing = false;
+                self.say("An update is being installed. Close the window when it is done.");
+            } else if self.is_dirty() && !self.closing {
+                ui.ctx().send_viewport_cmd(stay);
+                self.pending = Some(Pending::Close);
+            }
         }
         let done = |s: &Status| !s.error && s.at.elapsed() > Duration::from_secs(15);
         if self.status.as_ref().is_some_and(done) {

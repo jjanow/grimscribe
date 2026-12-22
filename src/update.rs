@@ -177,7 +177,10 @@ pub fn install_target() -> Result<PathBuf, String> {
 /// Removes what an earlier update left behind (old Windows exe, interrupted staging folders).
 pub fn cleanup_leftovers() {
     let Ok(target) = install_target() else { return };
-    let _ = std::fs::remove_file(old_path(&target));
+    // Only these two systems park the old program there; on Linux such a file is someone else's.
+    if cfg!(windows) {
+        let _ = std::fs::remove_file(old_path(&target));
+    }
     if cfg!(target_os = "macos") {
         let _ = std::fs::remove_dir_all(old_path(&target));
     }
@@ -342,7 +345,9 @@ pub fn relaunch(path: &Path) -> Result<(), String> {
     } else {
         std::process::Command::new(path)
     };
-    cmd.spawn()
+    // A pretended old version is over once it has been updated.
+    cmd.env_remove("GRIMSCRIBE_FAKE_VERSION")
+        .spawn()
         .map(|_| ())
         .map_err(|e| format!("Updated, but couldn't restart: {e}. Start Grimscribe again."))
 }

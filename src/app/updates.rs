@@ -110,6 +110,10 @@ impl Updates {
         }
     }
 
+    pub fn is_installing(&self) -> bool {
+        matches!(self.state(), State::Installing(_))
+    }
+
     pub fn has_banner(&self) -> bool {
         match self.state() {
             State::Available(_) | State::Failed(_) => !self.dismissed,

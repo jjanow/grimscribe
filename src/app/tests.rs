@@ -422,3 +422,50 @@ fn settings_are_remembered() {
     assert_eq!(paths::setting(roots, "theme").unwrap(), "light");
     assert!(paths::remembered_folder(roots).is_some());
 }
+
+/// The game saves into the open slot while the window is open.
+#[test]
+fn a_save_written_by_the_game_is_shown_again() {
+    let mut w = Window::new("rewritten", true);
+    w.click_button("Slot 1");
+    fs::write(w.file(1), party(444)).unwrap();
+    w.click_button("Rescan");
+    assert_eq!(w.save().gold(), 444);
+    assert!(w.sees("so it was reloaded"));
+    w.number("Gold", "5000");
+    w.click_button("Save changes");
+    assert_eq!(w.on_disk(1).gold(), 5000);
+
+    // With unsaved changes nothing is dropped, and nothing of the game's is overwritten.
+    w.number("Gold", "6000");
+    fs::write(w.file(1), party(555)).unwrap();
+    w.click_button("Rescan");
+    assert_eq!(w.save().gold(), 6000);
+    w.click_button("Save changes");
+    assert_eq!(w.on_disk(1).gold(), 555);
+    assert!(w.sees("Unsaved changes"));
+    w.click_button("Reload");
+    w.click_button("Drop changes and open");
+    assert_eq!(w.save().gold(), 555);
+    assert!(!w.sees("written again, probably"));
+
+    // Revert shows what is on the disk now, too.
+    w.number("Gold", "7000");
+    fs::write(w.file(1), party(666)).unwrap();
+    w.click_button("Rescan");
+    w.click_button("Revert");
+    assert_eq!(w.save().gold(), 666);
+}
+
+/// The same without a click: the window looks every few seconds.
+#[test]
+fn changes_in_the_folder_are_noticed() {
+    let mut w = Window::new("noticed", true);
+    w.click_button("Slot 1");
+    fs::write(w.file(4), party(444)).unwrap();
+    fs::write(w.file(1), party(778)).unwrap();
+    w.ui.state_mut().looked = Instant::now().checked_sub(Duration::from_secs(10)).unwrap();
+    w.frames();
+    assert!(w.sees("Slot 4"));
+    assert_eq!(w.save().gold(), 778);
+}

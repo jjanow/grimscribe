@@ -31,8 +31,9 @@ Finished in s3; see done.md.
 
 **2.6 Release 0.1.0.** Prepared in s4: version number, README, notes in `docs/release-notes/v0.1.0.md`, workflow checked with
 actionlint, Linux build and package steps run by hand, Windows and macOS code compiled as a check only.
-- Left: the user approves the tag. A manual run of the workflow first would show whether the Windows and macOS jobs work, since
-  they have never run; it publishes nothing.
+- First a manual run of the workflow, once the user agrees: its Windows and macOS jobs have never run, and a tag whose build
+  fails would have to be deleted again. A manual run publishes nothing.
+- Then the user approves the tag.
 - After CI: download all three files, run the Linux one, test the update path with a fake old version
   (`GRIMSCRIBE_FAKE_VERSION=0.0.1`). Mac is untested unless someone volunteers; the notes say so.
 

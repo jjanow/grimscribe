@@ -46,6 +46,11 @@ impl Session {
         self.save.raw() != self.original
     }
 
+    /// Whether the file is there with other contents than were opened or last written, as after a save in the game.
+    pub fn changed_on_disk(&self) -> bool {
+        backup::open(&self.path).is_ok_and(|now| now.fingerprint != self.fingerprint)
+    }
+
     /// Drops the unsaved changes. The file isn't read again: if another program changed it, the next write says so.
     pub fn revert(&mut self) {
         if let Ok(save) = Save::open(self.original.clone()) {

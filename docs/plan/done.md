@@ -41,7 +41,8 @@ sandbox does show its full command line to the outside, which is what the check 
 2.1 **Window (s4, 2026-12-21).** `src/app.rs`, `src/app/saves.rs`, `style.rs`, `src/session.rs`. Saves with party and date on
 the left, party across the top, Save, Revert and Backups at the bottom, dark, light or system theme. Opening another save, changing
 folder, restoring and closing ask before dropping changes. A lost slot with backups is listed and says why it can't be restored.
-Damaged saves are read-only in every tab. Tests: `src/app/tests.rs` clicks through the window by its accessibility names,
+Damaged saves are read-only in every tab. A save the game writes again is reloaded, or marked with a Reload button while
+there are unsaved changes. Tests: `src/app/tests.rs` clicks through the window by its accessibility names,
 without a display; screenshots at 1180x800 and 900x560 in both themes. A save edited by clicks in the release build loaded in the
 game. The Flatpak check moved to 2.7.
 

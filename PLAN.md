@@ -48,8 +48,8 @@ None.
 
 ## Open questions for the user
 
-- 2.6: may 0.1.0 be tagged? And should the workflow get a manual trial run first? Its Windows and macOS jobs have never run, and
-  a trial publishes nothing.
+- 2.6: may the release workflow get a manual trial run (it publishes nothing; its Windows and macOS jobs have never run), and if
+  that passes, may 0.1.0 be tagged?
 
 ## Last session
 
