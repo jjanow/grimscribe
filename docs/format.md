@@ -88,6 +88,92 @@ Whether the game checks this checksum is `[?]`; the editor keeps it right.
 
 ## Names and rules: `BUNDLE-Z.RSF` and `Grimoire.exe`
 
-The data pack holds the item table (1024 records of 0x72 bytes), spell table, class, race and skill tables and all
-names. Entries are XORed with one of four keys that are read from the player's own `Grimoire.exe`. A working reader
-under the MIT license is in grimoire-mods, `crates/manager/src/gametext.rs`.
+Read by `pack.rs` (the container) and `rules.rs` (the tables). The editor never writes either file. In this section,
+**real** = decoded from an installed game in s3, with the same result as the notes' own reader; **code** = the game's use
+of the value was read in its program in s3; **notes** = what it means comes from the notes and wasn't rechecked.
+
+### Keys
+
+Four zero-ended texts in `Grimoire.exe`; the table of pointers to them is at address 0x6B5620 (image base 0x400000).
+That address holds only for 3.0.0.0-R, so the editor checks the program's SHA-256 first, and shows numbers instead of
+names for any other. What is encoded with key n has a length of n modulo 4; the key repeats from its first byte. (real)
+
+### Container
+
+| File offset | Size | What | Evidence |
+| --- | --- | --- | --- |
+| 0x00 | 0xB4 | header: 0xA6 = number of types, 0xA8 = number of entries, 2 bytes each | real |
+| 0xB4 | 8 per type | types: name (6), first entry (2). Not needed to find an entry by name | real |
+| after it | 0x1A per entry | entries: name (13, zero-ended), flags (1), size (4), file offset (4), then 4 bytes `[?]` | real |
+
+Entry flag bit 4 clear: one block of data, XORed as a whole. Set: texts, laid out as below, where only the strings are
+XORed, each on its own.
+
+| Offset | Size | What | Evidence |
+| --- | --- | --- | --- |
+| 0x00 | 2 | length of the longest string | notes |
+| 0x02, 0x06 | 4, 2 | number of strings, number of groups | real |
+| 0x08 | 6 per string | length (2), offset from the start of the text (4) | real |
+| after it | 8 per group | first string (4), number of strings (4) | real |
+| after it | | the text | real |
+
+A group's first string is its label, so a name's number is its place in the group. The names are in `MASTER.TXT` (real):
+
+| Label | Names of | Numbers |
+| --- | --- | --- |
+| `@ITEMS` | items: `name,name while unidentified`. Natural weapons have one or three parts | 1 to 1023; 0 is "no item" |
+| `@SPELLS` | spells; from 200 on none can be learned | 1 to 221 |
+| `@SKILLS` | skills | 1 to 49 |
+| `@RACES` | races | 1 to 14 |
+| `@MONSTYPE` | classes, then monster types | 1 to 15 are classes |
+| `@ATTRIBUTES`, `@CONDITIONS` | attributes, conditions | 1 to 11, 1 to 30 |
+| `@ITEMTYPE`, `@ITEMCLASSES`, `@EQUIP` | item kinds, item classes, worn item slots | 1 to 7, 1 to 63, 1 to 10 (11 = two-handed) |
+| `@PAGES`, `@SPELLBOOK` | spell schools, spell books | 1 to 12, 1 to 5 |
+
+In the tables below the values are real; the last column says how the meaning is known. Only what the editor uses is listed.
+
+### Items: `RPGITEMS.DBS`, 1024 records of 0x72 bytes
+
+| Offset | What | Meaning |
+| --- | --- | --- |
+| 0x00 | 2-byte flags: bit 2 two-handed, bit 9 stacks by quantity | notes |
+| 0x02 | 2 bytes: bit race - 1 = this race may wear it; bit 14 = not for males | code |
+| 0x04 | 2 bytes: bit class - 1 = this class may wear it | code |
+| 0x06, 0x07 | kind, class; 0 = none | notes |
+| 0x08 | skill used with it; 0 = none | notes |
+| 0x0A | worn item slot, the same number as in the character record; 0 = can't be worn | code |
+| 0x22 | 2-byte weight in tenths of a pound, for one | notes |
+| 0x24 | curse level; above 0 the slot takes nothing else once the item is worn | notes; the slot check is code |
+| 0x5B | spell taught by a spellbook; only items of class 34 have one | notes; 48 of the 54 are named after that spell, 6 after a variant of its name |
+| 0x65, 0x66 | fewest and most charges of a new copy | notes |
+
+### Spells: `SPELLDAT.DBS`, 256 records of 16 bytes
+
+| Offset | What | Meaning |
+| --- | --- | --- |
+| 0x02 to 0x06 | circle in each of the five spell books; 0 = not in it | code |
+| 0x07 | spell points per level of power | notes |
+| 0x08 | school; 0 = none, and the spell window doesn't list it | notes |
+| 0x0C | 4-byte flags: bit 14 = can't be learned | code |
+
+A class can choose a spell from the level "first spell level + circle - 1", with the lowest circle among its books. (code)
+
+### Races, classes, skills and experience: `GPC.DBS`
+
+| Offset | What | Meaning |
+| --- | --- | --- |
+| 0x5F x race + 0x02 | 10 bytes: attributes 1 to 10 at the start; a level gained raises lower ones to these | notes |
+| 0x5F0 + 0xDB x class | the class's record, with the next six fields | code |
+| + 0x75 | 10 bytes: minimums of attributes 1 to 10; 0 = none | notes |
+| + 0x87 | spell books, bit book - 1 | code |
+| + 0x88 | most spells chosen for one level | code |
+| + 0x89 | casting skill. A warrior's isn't among the skills the class gets | notes |
+| + 0x8A | first spell level | code |
+| + 0xD9 | 2 bytes: classes it may change to, bit class - 1 | code |
+| 0x13A0 + 0x78 x skill + 0x07 | category: 1 martial, 2 physical, 3 mental | notes |
+| 0x13A0 + 0x78 x skill + 0x08 + class | level at which the class gets the skill; 0 = never | code |
+| 0x2B88 + 0x20 x class | 8 experience steps of 4 bytes | code |
+
+Reaching level L adds one step to the experience needed for the next level: step number L - 2, counted from 0 and kept
+within 0 to 7, plus 5 percent of it for each level above 9, rounded down. (code) A new character needs the first step.
+(notes)
