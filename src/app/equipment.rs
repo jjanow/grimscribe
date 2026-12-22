@@ -3,7 +3,7 @@
 use eframe::egui::{self, RichText, Ui};
 
 use super::inventory::{Search, details, no_tables};
-use super::style::{accent, card, last_cell, main_button, named, note, warning};
+use super::style::{accent, card, last_cell, main_button, named, note};
 use super::{Change, TabState};
 use crate::document::Document;
 use crate::gear::{self, PLACES, Source};
@@ -212,18 +212,19 @@ fn worn(
                         gear::take_off(file, who, n, names.tables())
                     }));
                 }
-                last_cell(ui, right, |ui| {
-                    let kind = tables.and_then(|t| Some((t, t.items.get(usize::from(item.id))?)));
-                    if let Some((tables, kind)) = kind.filter(|_| !item.is_empty()) {
-                        note(ui, details(tables, kind));
-                        for why in gear::unfit(kind, r) {
-                            warning(ui, format!("against the rules: {why}"));
-                        }
+                let mut texts = Vec::new();
+                let kind = tables.and_then(|t| Some((t, t.items.get(usize::from(item.id))?)));
+                if let Some((tables, kind)) = kind.filter(|_| !item.is_empty()) {
+                    texts.push(RichText::new(details(tables, kind)).weak());
+                    for why in gear::unfit(kind, r) {
+                        let text = format!("against the rules: {why}");
+                        texts.push(RichText::new(text).color(accent(ui)));
                     }
-                    if item.curse() > 0 {
-                        ui.label(RichText::new("cursed, stuck").small().color(accent(ui)));
-                    }
-                });
+                }
+                if item.curse() > 0 {
+                    texts.push(RichText::new("cursed, stuck").color(accent(ui)));
+                }
+                last_cell(ui, right, texts);
                 ui.end_row();
             }
         });
@@ -270,15 +271,16 @@ fn row(
     } else {
         ui.label(name);
     }
-    last_cell(ui, right, |ui| {
-        note(ui, details(tables, kind));
-        if !why.is_empty() {
-            let why: Vec<String> = why.iter().map(ToString::to_string).collect();
-            warning(ui, format!("can't wear it: {}", why.join(", ")));
-        }
-        if kind.curse > 0 {
-            warning(ui, "cursed: the game won't let it be taken off");
-        }
-    });
+    let mut texts = vec![RichText::new(details(tables, kind)).weak()];
+    if !why.is_empty() {
+        let why: Vec<String> = why.iter().map(ToString::to_string).collect();
+        let text = format!("can't wear it: {}", why.join(", "));
+        texts.push(RichText::new(text).color(accent(ui)));
+    }
+    if kind.curse > 0 {
+        let text = "cursed: the game won't let it be taken off";
+        texts.push(RichText::new(text).color(accent(ui)));
+    }
+    last_cell(ui, right, texts);
     ui.end_row();
 }

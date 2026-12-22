@@ -1,7 +1,8 @@
 //! Colours, spacing and the small pieces every part of the window uses.
 
 use eframe::egui::{
-    self, Color32, CornerRadius, DragValue, Margin, Response, RichText, Stroke, Ui, Vec2,
+    self, Align, Color32, CornerRadius, DragValue, FontSelection, Margin, Response, RichText,
+    Stroke, Ui, Vec2, text::LayoutJob,
 };
 use std::ops::RangeInclusive;
 use std::time::SystemTime;
@@ -111,18 +112,20 @@ pub fn note(ui: &mut Ui, text: impl Into<String>) {
     ui.label(RichText::new(text).small().weak());
 }
 
-/// The last cell of a row in a grid. What it holds wraps at `right`, where the card ends, so long texts never push
-/// anything out of the window.
-pub fn last_cell(ui: &mut Ui, right: f32, add: impl FnOnce(&mut Ui)) {
-    let width = (right - ui.cursor().left()).max(100.0);
-    ui.allocate_ui_with_layout(
-        egui::vec2(width, 0.0),
-        egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
-        |ui| {
-            ui.set_max_width(width);
-            add(ui)
-        },
-    );
+/// The last cell of a row in a grid: small texts one after another, wrapped at `right`, where the card ends. So long
+/// ones never push anything out of the window. Laid out first, or the row wouldn't know how high it has to be.
+pub fn last_cell(ui: &mut Ui, right: f32, texts: Vec<RichText>) -> Response {
+    let mut job = LayoutJob::default();
+    job.wrap.max_width = (right - ui.cursor().left()).max(70.0);
+    for (n, text) in texts.into_iter().enumerate() {
+        let gap = if n == 0 { "" } else { "  " };
+        for part in [RichText::new(gap), text] {
+            part.small()
+                .append_to(&mut job, ui.style(), FontSelection::Default, Align::Center);
+        }
+    }
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    ui.label(galley)
 }
 
 pub fn warning(ui: &mut Ui, text: impl Into<String>) {

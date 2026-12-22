@@ -168,7 +168,7 @@ fn slots(
     egui::Grid::new("party items")
         .num_columns(7)
         .striped(true)
-        .spacing([14.0, 6.0])
+        .spacing([10.0, 6.0])
         .show(ui, |ui| {
             for title in ["Slot", "Item", "Quantity", "Charges", "", "", "Can wear it"] {
                 ui.label(RichText::new(title).small().weak());
@@ -255,16 +255,13 @@ fn slot(
     if critical && !unlocked {
         remove.on_disabled_hover_text("A quest may need it. Unlock quest items above first.");
     }
-    last_cell(ui, right, |ui| wearers(ui, people, kind));
+    wearers_cell(ui, right, Vec::new(), wearers(people, kind));
     ui.end_row();
 }
 
-/// Who may wear an item; what is missing for the others shows when the pointer is on it.
-fn wearers(ui: &mut Ui, people: &[Record<'_>], kind: Option<&ItemType>) {
-    let Some(kind) = kind.filter(|k| k.slot != 0) else {
-        ui.label("");
-        return;
-    };
+/// Who may wear an item, and what keeps the others. `None` if nobody can, because it isn't for wearing.
+fn wearers(people: &[Record<'_>], kind: Option<&ItemType>) -> Option<(String, String)> {
+    let kind = kind.filter(|k| k.slot != 0)?;
     let mut can = Vec::new();
     let mut others = Vec::new();
     for r in people {
@@ -281,9 +278,21 @@ fn wearers(ui: &mut Ui, people: &[Record<'_>], kind: Option<&ItemType>) {
         n if n == people.len() => "everybody".into(),
         _ => can.join(", "),
     };
-    let label = ui.label(RichText::new(text).small());
+    Some((text, others.join("\n")))
+}
+
+/// The last cell of a row: `texts`, then who can wear it. What is missing for the others shows when the pointer is on it.
+fn wearers_cell(
+    ui: &mut Ui,
+    right: f32,
+    mut texts: Vec<RichText>,
+    wearers: Option<(String, String)>,
+) {
+    let (text, others) = wearers.unwrap_or_default();
+    texts.push(RichText::new(text));
+    let cell = last_cell(ui, right, texts);
     if !others.is_empty() {
-        label.on_hover_text(format!("What keeps the others:\n{}", others.join("\n")));
+        cell.on_hover_text(format!("What keeps the others:\n{others}"));
     }
 }
 
@@ -340,13 +349,12 @@ fn new(
                     }));
                 }
                 ui.label(name);
-                last_cell(ui, right, |ui| {
-                    note(ui, details(tables, kind));
-                    if kind.slot != 0 {
-                        note(ui, "· can wear it:");
-                        wearers(ui, people, Some(kind));
-                    }
-                });
+                let mut texts = vec![RichText::new(details(tables, kind)).weak()];
+                let wearers = wearers(people, Some(kind));
+                if wearers.is_some() {
+                    texts.push(RichText::new("Can wear it:").weak());
+                }
+                wearers_cell(ui, right, texts, wearers);
                 ui.end_row();
             }
         });
