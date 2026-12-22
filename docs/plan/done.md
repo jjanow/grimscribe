@@ -88,3 +88,32 @@ by the game's own spell; the editor's revive sets the same fields, but gives ful
 raised). A party with poison, disease, curse, lycanthropy and paralysis, saved by the game with their effects, was healed, loaded and
 well. The vampire and beast form flags are the clock's, not a cure's, so they stay (code). Not tried: somebody dead for 7 days, an
 ailment cleared while a spell or an overload lasts, a cure in beast form, a cursed item worn. Rerun: `savetool heal`.
+
+4.1 **Party inventory (s6 and s7, 2026-12-22).** `src/items.rs`, `src/app/inventory.rs`. In the game: added potion, arrows and swords showed on
+the bar and survived a save, and the potion was used. An added stack of 3 darts merged with the game's own 24 to 27 (by grimoire-mods'
+AUTO-STACK), and a merchant paid the 55 gold he offered for an added sword (5165 to 5220).
+
+4.2 **Requirements view (s6, 2026-12-22).** No one-click fix: the game asks only for race, profession and sex, so the lists show who can wear
+an item, and what keeps the others when the pointer is on it.
+
+4.3 **Worn equipment (s6 and s7, 2026-12-22).** `src/gear.rs`, `src/app/equipment.rs`. The game's own take-off and put-on of a sword gave the
+same record as the editor's, but for running timers, ids and a leftover combat order (0x37D to 0x3A1, flag bit 6). A cursed blade (item
+177) put on by the editor stayed on when taken off by right-click on grimoire-mods' equipment page, where an uncursed ring came off. It
+and a two-handed fork sent the shields to the party's items; after loading, a fight and the game's own save, the worn places of the fork's
+bearer were byte for byte the same. The game's armour and load were the editor's.
+
+5.1 **Library characters (s6, 2026-12-22).** `src/library.rs`, `src/document.rs`. An edited Library opens in the game, its remembered party
+loads, and a new game starts with the edits. The game refuses a wrong checksum.
+
+5.2 **Portrait, race and sex (s6 and s7, 2026-12-22).** `src/race.rs`, `src/portraits.rs`, `src/app/looks.rs`. A changed race, sex and portrait
+load and survive a save. A Feyfolk changed to a Drake got USE POWER in a fight and breathed fire. Setting a character's own race again
+changes nothing on real files, but for a stray byte the unfixed game leaves at 0x20C, which it clears. The picture grid was looked at,
+also with a picture of the portraits mod.
+
+5.3 **Copy a character between files (s6 and s7, 2026-12-22).** `src/transfer.rs`, the bar above the tabs. In the game: Library to save, save to
+Library with a new game, and save to save into the empty eighth place; the game's own save then had the same name, race, level,
+experience, attributes, skills, spells and worn items. A review found that replacing somebody destroyed what they wore. Now it goes to the
+party's items, or the copy is refused if they don't fit.
+
+**Window (s7, 2026-12-22).** All tabs were looked at in 1180x800 and 900x560 in both themes. Found and fixed: the last tabs and the buttons of
+long rows were out of reach. A test holds them inside the smallest window.

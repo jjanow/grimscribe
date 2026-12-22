@@ -6,7 +6,7 @@ Standing rules. Add one only when it changes how later work is done.
 - The program is called Grimscribe (s1); it was set up under the working name Grimoire Edit.
 - One public repo, no private mirror (s1). Plan and format notes are tracked here. Agent files stay local. Research on
   the game's program code belongs to the grimoire-mods project; only what the editor needs to read files is restated here.
-- Never commit game files, saves or anything extracted from them. Tests build their own small fixtures; tests on real
+- Never commit game files, saves or anything extracted from them. Screenshots may show the game and its pictures (user, s7). Tests build their own small fixtures; tests on real
   files run only when an environment variable names a folder, and work on copies.
 
 ## Files
@@ -27,6 +27,9 @@ Standing rules. Add one only when it changes how later work is done.
 - Tabs read the save and hand back changes; they never write to it while being drawn. The window is tested by clicking through
   it by accessibility names, so every widget needs one.
 - Each stage ends with a check in the real game on a scratch copy, never on the user's own install or saves.
+
+- Nothing the editor does may lose an item silently: what comes off goes to the party's items, or the edit is refused.
+- Every button stays in reach in the smallest window, 900x560; long texts wrap in the last cell of their row.
 
 ## Releases
 - Nothing is released, and no CI run is started (trial runs included), until every stage is done (user, s5).
