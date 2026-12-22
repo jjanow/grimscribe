@@ -2,6 +2,10 @@
 
 Newest first. The last session is in PLAN.md.
 
+s6 (2026-12-22): Stages 4 and 5 built. The editor's put-on and take-off gave the same record as the game's. The Library's numbers are
+decoded, and the game does check its checksum. A new game started with an edited and a copied character. Stopped by the user before
+the last checks. Next: those checks.
+
 s5 (2026-12-21): 2.7 and all of Stage 3 finished. The editor's class change gave the same record as the game's own, and its
 revive sets the fields the game's does. The release now waits for Stages 4 and 5 (user). Next: 4.1.
 

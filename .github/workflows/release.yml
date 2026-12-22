@@ -97,6 +97,8 @@ jobs:
         run: |
           mkdir out
           cp artifacts/grimscribe-windows-x64/Grimscribe.exe out/Grimscribe-windows-x64.exe
+          # The artifact steps drop the execute permission.
+          chmod +x artifacts/grimscribe-linux-x64/grimscribe
           tar -C artifacts/grimscribe-linux-x64 -czf out/grimscribe-linux-x64.tar.gz grimscribe
           cp artifacts/grimscribe-macos-universal/Grimscribe-macos-universal.zip out/
       - uses: softprops/action-gh-release@v3

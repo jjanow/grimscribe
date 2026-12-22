@@ -16,22 +16,12 @@ Item numbers never change; new items take the next free number in their stage.
 
 ## Where we are
 
-2026-12-22: Stages 2 and 3 are done. Stages 4 and 5 are built and tested, and the main cases were seen in the game; a few checks are
-left for most items (backlog.md lists them). Nothing is published: the first release comes when every stage is done, and no CI runs
-before that.
+2026-12-22: every stage is done, and [1.0.0](https://github.com/jjanow/grimscribe/releases/tag/v1.0.0) is released for Windows, Linux and
+macOS. The Windows and macOS builds haven't been tried on real machines.
 
 ## Next, in order
 
-**Finish Stages 4 and 5: the checks left**
-- 4.1 Party inventory: sell and stack an added item
-- 4.3 Worn equipment: a cursed item, a two-handed one
-- 5.2 Portrait, race and sex: a racial power, the picture grid
-- 5.3 Copy a character between files: save to save, adding to an open place
-- 4.2 Requirements view and 5.1 Library characters: only to be closed
-- For all: look at the new tabs in both sizes and themes, second opinion
-
-**Last**
-- 2.6 First release: README and notes, a trial run of the workflow, then the tag. The user agreed to it (s6) if no problems turn up
+Nothing is open. Bug reports come first; ideas for later are at the end of backlog.md.
 
 ## Parked branches
 
@@ -43,6 +33,6 @@ None.
 
 ## Last session
 
-s6 (2026-12-22): Stages 4 and 5 built. The editor's put-on and take-off gave the same record as the game's. The Library's numbers are
-decoded, and the game does check its checksum. A new game started with an edited and a copied character. Stopped by the user before
-the last checks. Next: those checks.
+s7 (2026-12-22): the last checks of Stages 4 and 5 in the game, a review, and 1.0.0. Fixed on the way: a replaced character's worn items were
+lost, buttons out of reach in small windows, and the Linux archive's missing execute permission. README with every tab and screenshots.
+Next: nothing planned.

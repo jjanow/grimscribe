@@ -117,3 +117,10 @@ party's items, or the copy is refused if they don't fit.
 
 **Window (s7, 2026-12-22).** All tabs were looked at in 1180x800 and 900x560 in both themes. Found and fixed: the last tabs and the buttons of
 long rows were out of reach. A test holds them inside the smallest window.
+
+2.6 **First release, 1.0.0 (s7, 2026-12-22).** Tag `v1.0.0`; CI built all three systems the first time. The trial run was started and then
+skipped (user). All downloads were checked. Found: the Linux archive held the program without its execute permission, because the
+artifact steps drop it. The same program was packed again and the file replaced within minutes, before any download; the workflow now
+sets the permission. The downloaded Linux build runs, and as a fake 0.0.1 it found 1.0.0, installed it and restarted. Right after a file is
+replaced, GitHub's public answer can still give the old checksum: the updater refuses then, and works a little later. Windows and macOS
+builds have never been run on real machines.
