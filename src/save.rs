@@ -305,7 +305,7 @@ fn map_changes_end(bytes: &[u8], at: usize) -> Option<usize> {
     let (count, mut at) = count_at(bytes, at)?;
     // Every entry takes at least 3 bytes, so a made-up count runs out of file long before it runs out of turns.
     for _ in 0..count {
-        // A 2-byte cell id, then a zero byte, or a 12-byte record whose first byte isn't zero.
+        // A 2-byte event record number, then a zero byte (the record is gone) or the 12-byte record, whose first byte isn't zero.
         at += if *bytes.get(at + 2)? == 0 { 3 } else { 2 + 12 };
     }
     (at <= bytes.len()).then_some(at)
