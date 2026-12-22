@@ -16,16 +16,11 @@ Item numbers never change; new items take the next free number in their stage.
 
 ## Where we are
 
-2026-12-21: the file layer finds the game, opens and checks a save, edits it in place and writes it safely with a backup.
-It passes on copies of two real saves, but no edited save has been loaded in the game yet. The window is still empty.
+2026-12-21: Stage 1 is finished. The file layer finds the game, opens and checks a save, edits it in place, writes it safely
+with a backup, and reads names and rules from the player's own files. Edited saves load in the game, show the edits and
+survive its own save. The window is still empty.
 
 ## Next, in order
-
-**Stage 1, the file layer (no window needed)**
-- 1.6 Prove it in the game: an edited save loads and re-saves (before anything is built on top)
-- 1.2 Save codec: code done; still to check on real saves with filled bags, mod pages, a dead and a dismissed character
-  (make them during 1.6)
-- 1.5 Read names and tables from the player's own game files
 
 **Stage 2, first release (0.1.0)**
 - 2.1 Window: save list, party, save, revert, backups, theme
@@ -61,5 +56,5 @@ None.
 
 ## Last session
 
-s2 (2026-12-21): 1.2, 1.3 and 1.4 built in parallel, merged and reviewed. 1.3 and 1.4 are done; 1.2 waits only for real
-saves of the rarer kinds. Field widths and signs in docs/format.md settled from the game's code. Next: 1.6.
+s3 (2026-12-21): 1.2, 1.5 and 1.6 finished, which ends Stage 1. The game recomputes item bonuses and armour when it loads,
+so worn equipment (4.3) can be edited directly. It checks neither checksum nor length. Next: 2.1, the window.

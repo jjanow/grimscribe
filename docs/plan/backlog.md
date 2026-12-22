@@ -20,31 +20,7 @@ One crate. The file layer knows nothing about the window, so it is fully testabl
 
 ## Stage 1: the file layer
 
-**1.2 Save codec: the last check.** The code is finished (done.md 1.2). Open only because the two real saves here don't
-cover every case.
-- Done when: the `GRIMOIRE_SAVES` tests pass on real saves with filled bags, the mods' extra pages, a dead character and a
-  dismissed one. Make those saves in the game during 1.6. A recruited NPC is already covered.
-- Risk: the map-change encoding fits only two saves so far. If it is wrong, a good save opens read-only; it can't be damaged.
-
-**1.6 Prove it in the game.** Comes next, because its answers can change the tabs. A small test program
-does the edits; no window is needed.
-- While the game runs there, `backup::game_state()` must say `Running`: so far it was only tried on a stand-in process.
-  Try it with a Flatpak Steam too, whose processes run in a sandbox.
-- On a scratch copy of the game with its own Wine prefix and private display: change one of each field kind (name,
-  attribute, hitpoint maximum, experience, skill, gold), load the save, compare the character sheet, save again in the
-  game, reopen and compare.
-- Answer here: does the game recompute item bonuses, armour and load when it loads? Do maxima change after an attribute
-  edit? Does experience past the threshold trigger the level-ups? Does gold match the game's screen? How long may a name
-  be, and which characters? Does the game load a file with a wrong checksum or length? Which unknown header bytes change
-  on a re-save? What does a recruited NPC keep?
-- Done when: every field shows as edited and survives the game's own re-save. Results go into docs/format.md.
-
-**1.5 Names and tables.** Read-only access to the player's data pack.
-- Port the pack reader; decode the text groups for items, spells, skills, races, classes, attributes and conditions.
-- Rules needed later: class minimums, class-change mask, skill category and unlock level, experience steps, race
-  minimums, spell school and circle, item class, weight, charges, slot and restrictions.
-- An unknown `Grimoire.exe` (by hash) or missing pack turns names off and shows numbers; editing basics still works.
-- Done when: counts match (1024 items, 49 skills) and spot checks agree with the names in the game.
+Finished in s3; see done.md.
 
 ## Stage 2: first release
 
@@ -53,6 +29,7 @@ party across the top, tabs in the middle, status and Save / Revert / Backups at 
 theme. Unsaved changes ask before being dropped. Recruited NPCs are labelled.
 - From 1.4: nothing prunes backups, and a write that fails after its backup leaves that backup behind. A slot whose file
   is gone still lists its backups, but they can't be restored, because the editor never creates a slot: say so.
+- From 1.6: check that a game started by a Flatpak Steam is noticed; so far only a stand-in program was tried there.
 - Done when: open, edit, save, revert and switching saves work on fixture files, checked by screenshots on a private
   display.
 
@@ -61,10 +38,13 @@ spirit, age, points left to spend, party gold.
 - Levels: "Give experience for level N" fills in the experience and explains that the game performs the level-ups when
   the party next moves. "Set the level number only" sits behind it with a warning, and also sets the next threshold.
 - Show the item bonus beside the base value, so a changed base isn't mistaken for the total.
+- From 1.6: maxima don't follow an attribute edit, so say so. The level-up opens right after loading. The game's own dialog
+  takes 12 characters for a name; up to 19 work, but the character sheet cuts long ones off.
 - Done when: limits hold, and a character given experience for three levels gains them in the game.
 
 **2.3 Skills tab.** Every skill with its base (0 to 100), bonus and category; add an unknown skill (sets the category
 from the game's table); forget one; "raise all known to N". Mark skills the class can't train.
+- From 1.5: a Warrior's casting skill isn't among the skills the class gets; don't offer it as one it learns.
 - Done when: an added skill shows on the game's character sheet and can be used.
 
 **2.4 Advanced tab.** Every decoded field of the record as a number, with its offset, plus conditions and flags.
@@ -113,8 +93,8 @@ bag contents read-only.
 meet it. First find out what Grimoire restricts by (class, race, sex, attributes); drop the item if there is too little
 to show.
 
-**4.3 Worn equipment.** Only if 1.6 shows the game recomputes bonuses on load, or once those derived fields are
-known and can be recomputed exactly. Otherwise players add to the inventory and equip in the game.
+**4.3 Worn equipment.** The game works out bonuses, armour, resistances and weight again when it loads (1.6), so the
+editor only sets the item. Still to check: cursed and two-handed items, and items the character may not wear.
 - Done when: equip and unequip give the same record as doing it in the game.
 
 ## Stage 5: Library and the rest
