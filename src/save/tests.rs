@@ -144,26 +144,29 @@ fn problem_of(bytes: Vec<u8>) -> Option<Problem> {
 
 // ---- Round trip and setters, shared by fixtures and real saves ----
 
+/// Turns a field's bits all on or all off.
+type Set = Box<dyn Fn(&mut Save, bool)>;
+type SetRecord = Box<dyn Fn(&mut RecordMut<'_>, bool)>;
+
 /// A setter with the bits it may touch: `mask` over the bytes at `at`. `apply(_, true)` must turn all of them
 /// on and `apply(_, false)` all of them off, which pins both the place and the width of the field.
 struct Edit {
     name: String,
     at: usize,
     mask: Vec<u8>,
-    apply: Box<dyn Fn(&mut Save, bool)>,
+    apply: Set,
 }
 
 fn record_edits(slot: usize) -> Vec<Edit> {
     let mut edits = Vec::new();
-    let mut add =
-        |name: String, at: usize, mask: Vec<u8>, set: Box<dyn Fn(&mut RecordMut, bool)>| {
-            edits.push(Edit {
-                name: format!("character {slot}: {name}"),
-                at: GAME_AT + slot * 0x43C + at,
-                mask,
-                apply: Box::new(move |save, on| set(&mut save.character_mut(slot).unwrap(), on)),
-            });
-        };
+    let mut add = |name: String, at: usize, mask: Vec<u8>, set: SetRecord| {
+        edits.push(Edit {
+            name: format!("character {slot}: {name}"),
+            at: GAME_AT + slot * 0x43C + at,
+            mask,
+            apply: Box::new(move |save, on| set(&mut save.character_mut(slot).unwrap(), on)),
+        });
+    };
     /// All bits on is the largest unsigned and -1 as a signed number.
     macro_rules! whole {
         ($($set:ident: $ty:ty = $at:literal;)*) => {$(

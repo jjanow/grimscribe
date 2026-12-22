@@ -211,8 +211,10 @@ impl Save {
     pub fn container_items(&self) -> impl ExactSizeIterator<Item = Item> + '_ {
         let list = container_list(&self.bytes).unwrap_or(0..0);
         self.bytes[list]
-            .chunks_exact(ITEM_SIZE)
-            .map(|item| Item::from_bytes(get(item, 0)))
+            .as_chunks::<ITEM_SIZE>()
+            .0
+            .iter()
+            .map(|item| Item::from_bytes(*item))
     }
 
     fn check_writable(&self) -> Result<(), EditError> {
