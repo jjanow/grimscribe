@@ -1,0 +1,105 @@
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+
+  build:
+    needs: test
+    # CI runs only for release tags, pull requests and manual runs (pushes to main
+    # don't trigger it), so a release is tested and built exactly once.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+          - os: ubuntu-22.04 # older glibc = runs on more distros
+            name: linux-x64
+          - os: macos-latest
+            name: macos-universal
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'x86_64-apple-darwin,aarch64-apple-darwin' || '' }}
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cargo build --release
+          mkdir dist
+          cp target/release/grimoire-edit.exe dist/Grimoire-Edit.exe
+
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release
+          mkdir dist
+          cp target/release/grimoire-edit dist/grimoire-edit
+          chmod +x dist/grimoire-edit
+
+      - name: Build (macOS universal .app)
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --release --target x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          APP=dist/GrimoireEdit.app/Contents
+          mkdir -p "$APP/MacOS"
+          lipo -create -output "$APP/MacOS/grimoire-edit" \
+            target/x86_64-apple-darwin/release/grimoire-edit \
+            target/aarch64-apple-darwin/release/grimoire-edit
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          sed "s/VERSION/$VERSION/g" packaging/Info.plist > "$APP/Info.plist"
+          codesign --force --deep -s - dist/GrimoireEdit.app
+          cd dist && ditto -c -k --keepParent GrimoireEdit.app Grimoire-Edit-macos-universal.zip && rm -rf GrimoireEdit.app
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: grimoire-edit-${{ matrix.name }}
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag must match Cargo.toml version
+        # The updater compares the release tag with the version built into the app.
+        run: |
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $VERSION"
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Package
+        run: |
+          mkdir out
+          cp artifacts/grimoire-edit-windows-x64/Grimoire-Edit.exe out/Grimoire-Edit-windows-x64.exe
+          tar -C artifacts/grimoire-edit-linux-x64 -czf out/grimoire-edit-linux-x64.tar.gz grimoire-edit
+          cp artifacts/grimoire-edit-macos-universal/Grimoire-Edit-macos-universal.zip out/
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: out/*
+          body_path: docs/release-notes/${{ github.ref_name }}.md

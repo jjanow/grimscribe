@@ -1,0 +1,29 @@
+# Decisions
+
+Standing rules. Add one only when it changes how later work is done.
+
+## Repo
+- One public repo, no private mirror (s1). Plan and format notes are tracked here. Agent files stay local. Research on
+  the game's program code belongs to the grimoire-mods project; only what the editor needs to read files is restated here.
+- Never commit game files, saves or anything extracted from them. Tests build their own small fixtures; tests on real
+  files run only when an environment variable names a folder, and work on copies.
+
+## Files
+- **Edit in place.** A save stays one byte buffer; an edit writes only that field's bytes. Nothing is rebuilt from
+  parsed structures, so unknown bytes and data left there by mods survive.
+- **Never write what doesn't verify.** Wrong size or version text: the file doesn't open. Wrong checksum, length or
+  structure: it opens read-only.
+- Only the current game build (3.0.0.0-R) is supported.
+- Every write makes a backup first, goes through a temporary file, and is refused while the game runs or when the
+  file changed on disk since it was opened.
+
+## Behaviour
+- The game's own limits are the default limits in the normal tabs; the Advanced tab allows any value that fits.
+- Prefer letting the game do its own work. Levels are gained by granting experience, so the game rolls hitpoints,
+  skill points and spells itself; setting the level number directly is a separate, labelled choice.
+- A field whose meaning or effect isn't proven is marked `[?]` in the docs and appears only in Advanced.
+- Each stage ends with a check in the real game on a scratch copy, never on the user's own install or saves.
+
+## Releases
+- Built by CI from a version tag only, after the user's go, with hand-written notes. Download names never change after
+  the first release, because the updater looks for them.

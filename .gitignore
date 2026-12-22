@@ -1,0 +1,13 @@
+/target
+/scratch/
+*.bak
+# Never commit game files, saves or extracted data
+0[0-9][0-9].[sS][vV][gG]
+*.LIB
+*.lib
+*.RSF
+*.rsf
+*.qst
+*.exe
+game.cfg
+grimoire.log
