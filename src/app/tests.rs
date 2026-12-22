@@ -509,7 +509,7 @@ fn all_spells_of_a_school_are_learned_up_to_the_circle() {
     let mut w = Window::new("school", true);
     w.click_button("Slot 1");
     w.click_button("Advanced");
-    w.click("General (20)");
+    w.click("General (21)");
     w.number("Level", "4");
     w.click_button("Spells");
     w.click("PAGES 8: 0 of 1 known");
