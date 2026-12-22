@@ -76,6 +76,7 @@ pub fn set_up(ctx: &egui::Context) {
                 v.panel_fill = Color32::from_rgb(0xF3, 0xF1, 0xF5);
                 v.window_fill = Color32::from_rgb(0xFB, 0xFA, 0xFC);
                 v.faint_bg_color = Color32::from_rgb(0xE9, 0xE6, 0xED);
+                v.extreme_bg_color = Color32::from_rgb(0xEC, 0xE9, 0xF0);
             }
         });
     }

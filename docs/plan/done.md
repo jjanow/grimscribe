@@ -37,3 +37,27 @@ experience, skill and gold were edited, loaded and seen on the game's screens. A
 were checked in the file the game wrote afterwards. All survived its save. Answers are in format.md, "What the game changes by itself". `game_state()` says `Running` for
 the real game under Proton, and the writer refuses. Not proven: a game started by a Flatpak Steam. A stand-in program in that
 sandbox does show its full command line to the outside, which is what the check reads.
+
+2.1 **Window (s4, 2026-12-21).** `src/app.rs`, `src/app/saves.rs`, `style.rs`, `src/session.rs`. Saves with party and date on
+the left, party across the top, Save, Revert and Backups at the bottom, dark, light or system theme. Opening another save, changing
+folder, restoring and closing ask before dropping changes. A lost slot with backups is listed and says why it can't be restored.
+Damaged saves are read-only in every tab. Tests: `src/app/tests.rs` clicks through the window by its accessibility names,
+without a display; screenshots at 1180x800 and 900x560 in both themes. A save edited by clicks in the release build loaded in the
+game. The Flatpak check moved to 2.7.
+
+2.2 **Stats tab (s4, 2026-12-21).** `src/app/stats.rs`, `src/edit.rs`. In the game: a level 5 character given experience for level 8
+gained exactly three levels right after loading, with next level at 251626 as worked out beforehand. "Set the level number only"
+moves the threshold by the steps in between, and lowers the experience only if the game would level up again at once.
+
+2.3 **Skills tab (s4, 2026-12-21).** `src/app/skills.rs`. In the game: with Assaying forgotten, a character failed to identify an
+item; with it added at 90, the same character identified the same item, and the game's own save then had a training point for it. An
+added Lockpicking showed on the sheet at 50 and survived three level-ups and a save. "Points only" marks skills the class can't train.
+
+2.4 **Advanced tab (s4, 2026-12-21).** `src/fields.rs`, `src/app/advanced.rs`. 939 fields with offsets and a search; a value that
+doesn't fit is refused with a message. Tests hold every field against the typed accessors, and check that fields and the
+undecoded bytes together make up the whole record.
+
+2.5 **Self-update (s4, 2026-12-21).** `src/update.rs`, `src/app/updates.rs`. The checksum is the `digest` GitHub's own API gives for
+each file, so the workflow uploads none. Downloads from outside this repository's releases are refused. Tested against a local
+stand-in server: an old version sees a release, refuses a damaged download, installs a good one. `ureq` is held at 3.5.1 in
+`Cargo.lock`: 3.6.0 brings in a C and assembly library that complicates the Windows and macOS builds.

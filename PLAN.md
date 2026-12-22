@@ -16,19 +16,15 @@ Item numbers never change; new items take the next free number in their stage.
 
 ## Where we are
 
-2026-12-21: Stage 1 is finished. The file layer finds the game, opens and checks a save, edits it in place, writes it safely
-with a backup, and reads names and rules from the player's own files. Edited saves load in the game, show the edits and
-survive its own save. The window is still empty.
+2026-12-21: Stage 2 is built and version 0.1.0 is ready to release. The window lists the saves, edits stats, levels, skills and
+every decoded field, saves with a backup, restores, and updates itself. Edits made in it were loaded and used in the game. Nothing
+is published yet: that needs the user's go.
 
 ## Next, in order
 
 **Stage 2, first release (0.1.0)**
-- 2.1 Window: save list, party, save, revert, backups, theme
-- 2.2 Stats tab
-- 2.3 Skills tab
-- 2.4 Advanced tab
-- 2.5 Self-update
-- 2.6 Release 0.1.0
+- 2.6 Release 0.1.0: prepared; waits for the user's go, then the checks on the published files
+- 2.7 A game started by a Flatpak Steam is noticed as running
 
 **Stage 3, magic and professions (0.2.0)**
 - 3.1 Spells tab
@@ -52,9 +48,10 @@ None.
 
 ## Open questions for the user
 
-None.
+- 2.6: may 0.1.0 be tagged? And should the workflow get a manual trial run first? Its Windows and macOS jobs have never run, and
+  a trial publishes nothing.
 
 ## Last session
 
-s3 (2026-12-21): 1.2, 1.5 and 1.6 finished, which ends Stage 1. The game recomputes item bonuses and armour when it loads,
-so worn equipment (4.3) can be edited directly. It checks neither checksum nor length. Next: 2.1, the window.
+s4 (2026-12-21): 2.1 to 2.5 finished and 2.6 prepared. In the game, experience for three levels gave exactly three, and an added
+skill worked where the character had failed without it. The game has no highest level. Next: the go for 2.6, then 3.1.

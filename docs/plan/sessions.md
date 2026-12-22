@@ -2,6 +2,9 @@
 
 Newest first. The last session is in PLAN.md.
 
+s3 (2026-12-21): 1.2, 1.5 and 1.6 finished, which ends Stage 1. The game recomputes item bonuses and armour when it loads,
+so worn equipment (4.3) can be edited directly. It checks neither checksum nor length. Next: 2.1, the window.
+
 s2 (2026-12-21): 1.2, 1.3 and 1.4 built in parallel, merged and reviewed. 1.3 and 1.4 are done; 1.2 waits only for real
 saves of the rarer kinds. Field widths and signs in docs/format.md settled from the game's code. Next: 1.6.
 

@@ -1,7 +1,7 @@
 # File formats
 
 Little-endian throughout. Everything here is for game version 3.0.0.0-R. Evidence: **real** = decoded correctly on real
-files in s1; **game** = tried in the running game in s3, on edited copies; **notes** = from the grimoire-mods research, not yet rechecked here; `[?]` = not known.
+files in s1; **game** = tried in the running game in s3 and s4, on edited copies; **notes** = from the grimoire-mods research, not yet rechecked here; `[?]` = not known.
 
 ## Save: `001.SVG` to `012.SVG`, in the game folder
 
@@ -38,7 +38,10 @@ at the next save (game). The editor checks both and rewrites both.
 - **Not changed:** the maxima of hitpoints, vitality and magic, after raising strength and constitution. Devotion, which magic
   grows by, wasn't tried `[?]`.
 - **Experience at or above the next threshold:** the level-up screen opens by itself right after loading, and rolls hitpoints,
-  vitality, magic, attributes, points, crafts and spells. (With grimoire-mods the player starts it by a click instead: notes.)
+  vitality, magic, attributes, points, crafts and spells. It repeats until the experience is below the threshold: three
+  levels at once were gained in s4, and each threshold was the one worked out from the steps below. Only living characters in
+  the party level (code). No highest level: the game adds one to the byte and checks nothing (code). (With
+  grimoire-mods the player starts it by a click instead: notes.)
 - **As time passes:** the timer bytes of the conditions, position, clock and NPC timers.
 
 ### Game block (offsets from 0x4063)
@@ -79,7 +82,7 @@ base and percents, experience. Conditions are read as signed, not checked in the
 | 0x02F, 0x030 | times raised, days dead | notes |
 | 0x040 + 11n | condition n: 2-byte current, minimum, maximum, then timer bytes. 1 hitpoints, 2 spirit, 3 vitality, 4 magic, 5 and up are ailments; 17 is poison | game for 1 and 17, real for 2 to 4 |
 | 0x195 + 4n | attribute n, 1 to 11: base, two percent modifiers, item bonus. Order: INT WIS WIL STR CON SPE AGI FEL DEV MET DES | real |
-| 0x209 + 4n | skill n, 0 to 49 (0 = racial power): base, item bonus, other bonus, flags (bits 0 and 1 category, 0 = unknown; 2 to 6 training points; 7 improved) | real |
+| 0x209 + 4n | skill n, 0 to 49 (0 = racial power): base, item bonus, other bonus, flags (bits 0 and 1 category, 0 = unknown; 2 to 6 training points; 7 improved). A skill is known when its category isn't 0; one never learned is four zeros | real; a skill added with category and base shows on the sheet and works: game |
 | 0x2DD + 12n | worn item n, 0 to 10: item record. The 4 bytes before it (0x2D9 + 12n) belong to it: the third is the item's armour, worked out at loading; the others `[?]` | game |
 | 0x35D | known spells, one bit per spell id: bit `id & 7` of byte `id >> 3`, ids 1 to 199 | bits present, ids not checked |
 | 0x3EC | portrait number (1 to 40; 42 to 81 are the portraits mod's) | notes |
@@ -193,7 +196,8 @@ A class can choose a spell from the level "first spell level + circle - 1", with
 | + 0x8A | first spell level | code |
 | + 0xD9 | 2 bytes: classes it may change to, bit class - 1 | code |
 | 0x13A0 + 0x78 x skill + 0x07 | category: 1 martial, 2 physical, 3 mental | notes |
-| 0x13A0 + 0x78 x skill + 0x08 + class | level at which the class gets the skill; 0 = never | code |
+| 0x13A0 + 0x78 x skill + 0x08 + class | level at which the class gets the skill; 0 = never. Checked at every level-up for unknown skills, so a forgotten one comes back | code |
+| 0x13A0 + 0x78 x skill + 0x18 + class | training points for one more point of base; 0 = using the skill never raises it | code |
 | 0x2B88 + 0x20 x class | 8 experience steps of 4 bytes | code |
 
 Reaching level L adds one step to the experience needed for the next level: step number L - 2, counted from 0 and kept

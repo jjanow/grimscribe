@@ -15,8 +15,11 @@ One crate. The file layer knows nothing about the window, so it is fully testabl
 | `rules.rs` | items, spells, classes, races, skills, experience steps | new |
 | `paths.rs` | find installs and saves | Underkeeper `paths.rs`, grimoire-mods `paths.rs` |
 | `backup.rs` | backup, atomic write, process check | Underkeeper `save.rs`, `app.rs` |
-| `update.rs` | self-update | Underkeeper `update.rs` |
-| `app/` | the window, one file per tab | Underkeeper `app.rs`, split up |
+| `session.rs` | one open save: unsaved changes, write, revert, restore | done |
+| `edit.rs` | edits within the game's rules: limits, levels, skills | done |
+| `fields.rs` | every decoded field as a list, for the Advanced tab | done |
+| `update.rs` | self-update | done |
+| `app/` | the window, one file per tab | done for Stage 2 |
 
 ## Stage 1: the file layer
 
@@ -24,41 +27,18 @@ Finished in s3; see done.md.
 
 ## Stage 2: first release
 
-**2.1 Window.** Underkeeper's layout: saves on the left (slot, comment, party name, date, characters), the
-party across the top, tabs in the middle, status and Save / Revert / Backups at the bottom. Dark, light or system
-theme. Unsaved changes ask before being dropped. Recruited NPCs are labelled.
-- From 1.4: nothing prunes backups, and a write that fails after its backup leaves that backup behind. A slot whose file
-  is gone still lists its backups, but they can't be restored, because the editor never creates a slot: say so.
-- From 1.6: a party can have empty places at its end (`Record::is_empty`); don't show them as characters.
-- From 1.6: check that a game started by a Flatpak Steam is noticed; so far only a stand-in program was tried there.
-- Done when: open, edit, save, revert and switching saves work on fixture files, checked by screenshots on a private
-  display.
+2.1 to 2.5 are finished; see done.md.
 
-**2.2 Stats tab.** Name, attributes (10 to 100), current and maximum hitpoints, vitality and magic (maximum up to 999),
-spirit, age, points left to spend, party gold.
-- Levels: "Give experience for level N" fills in the experience and explains that the game performs the level-ups right
-  after loading. "Set the level number only" sits behind it with a warning, and also sets the next threshold.
-- Show the item bonus beside the base value, so a changed base isn't mistaken for the total.
-- From 1.6: maxima don't follow an attribute edit, so say so. The game's own dialog
-  takes 12 characters for a name; up to 19 work, but the character sheet cuts long ones off.
-- Done when: limits hold, and a character given experience for three levels gains them in the game.
+**2.6 Release 0.1.0.** Prepared in s4: version number, README, notes in `docs/release-notes/v0.1.0.md`, workflow checked with
+actionlint, Linux build and package steps run by hand, Windows and macOS code compiled as a check only.
+- Left: the user approves the tag. A manual run of the workflow first would show whether the Windows and macOS jobs work, since
+  they have never run; it publishes nothing.
+- After CI: download all three files, run the Linux one, test the update path with a fake old version
+  (`GRIMSCRIBE_FAKE_VERSION=0.0.1`). Mac is untested unless someone volunteers; the notes say so.
 
-**2.3 Skills tab.** Every skill with its base (0 to 100), bonus and category; add an unknown skill (sets the category
-from the game's table); forget one; "raise all known to N". Mark skills the class can't train.
-- From 1.5: a Warrior's casting skill isn't among the skills the class gets; don't offer it as one it learns.
-- Done when: an added skill shows on the game's character sheet and can be used.
-
-**2.4 Advanced tab.** Every decoded field of the record as a number, with its offset, plus conditions and flags.
-Undecoded bytes are shown as hex, read-only.
-- Done when: every documented field is reachable and out-of-range input is refused.
-
-**2.5 Self-update.** In the first release, so nobody is stranded on an old version. Port Underkeeper's updater:
-GitHub's latest release, checksum required, swap in place, off while there are unsaved changes, can be turned off.
-- Done when: its tests pass and a fake old version sees a release.
-
-**2.6 Release 0.1.0.** README for players (download, use, backups, where saves are), hand-written notes in
-`docs/release-notes/vX.Y.Z.md` (the workflow publishes that file), workflow checked locally. The user approves the tag. After CI: download all three files, run the Linux one, test the update path
-with a fake old version. Mac is untested unless someone volunteers; say so in the notes.
+**2.7 A game started by a Flatpak Steam.** Check that it is noticed as running. A stand-in program was, and the game under
+Proton is; the two together were never tried. Needs a look while the user plays, or a rig that runs inside that sandbox.
+- Done when: the window says "Grimoire is running" for such a game.
 
 ## Stage 3: magic and professions
 

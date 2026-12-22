@@ -23,6 +23,9 @@ Standing rules. Add one only when it changes how later work is done.
 - Prefer letting the game do its own work. Levels are gained by granting experience, so the game rolls hitpoints,
   skill points and spells itself; setting the level number directly is a separate, labelled choice.
 - A field whose meaning or effect isn't proven is marked `[?]` in the docs and appears only in Advanced.
+- The game has no highest level, so the level is limited only by what the file and the experience can hold.
+- Tabs read the save and hand back changes; they never write to it while being drawn. The window is tested by clicking through
+  it by accessibility names, so every widget needs one.
 - Each stage ends with a check in the real game on a scratch copy, never on the user's own install or saves.
 
 ## Releases

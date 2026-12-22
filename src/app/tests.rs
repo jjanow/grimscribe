@@ -10,7 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
 use super::*;
-use crate::record::{MAGIC, RecordMut, VITALITY};
+use crate::record::{MAGIC, VITALITY};
 use crate::rules::tests::game_data;
 use crate::save::Save;
 use crate::save::tests::fixture;
