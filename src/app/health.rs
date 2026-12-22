@@ -200,7 +200,8 @@ fn others(ui: &mut Ui, r: &Record<'_>, names: &GameData) {
             note(
                 ui,
                 "Not ailments, so healing leaves them alone: the load decides about encumbrance, and the others are \
-                 spells at work.",
+                 spells at work. While one of them lasts, what a cleared ailment did to attributes, resistances and \
+                 armour goes away only after a little time in the game.",
             );
         });
     }

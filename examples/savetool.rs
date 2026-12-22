@@ -260,8 +260,12 @@ fn heal(file: &str, what: &[&str], game: fn() -> GameState) -> Res<()> {
                 }
                 None => (0..PARTY_SIZE, *text),
             };
+            let one = who.len() == 1;
             for n in who {
                 if save.character(n).is_none_or(|r| r.is_empty()) {
+                    if one {
+                        return Err(format!("{text}: nobody there").into());
+                    }
                     continue;
                 }
                 let mut r = save.character_mut(n).map_err(|e| e.to_string())?;

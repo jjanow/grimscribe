@@ -148,6 +148,11 @@ fn reviving_writes_the_flag_the_days_and_the_hitpoints() {
         ]
     );
     assert_eq!(changes(&record(true), revive), []);
+
+    edit(&mut r, |r| r.set_condition_maximum(HITPOINTS, 0));
+    edit(&mut r, revive);
+    let hitpoints = Record::new(&r).unwrap().condition(HITPOINTS).unwrap();
+    assert_eq!(hitpoints.current, 1);
 }
 
 #[test]

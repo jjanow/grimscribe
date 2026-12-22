@@ -78,7 +78,7 @@ pub fn clear_all(r: &mut RecordMut<'_>) -> Result<(), FieldError> {
 
 /// The game sums up the effects of the conditions again whenever one changes, but not when it loads a save. With no
 /// condition left the sums are 0. With one left they need the game's own table, so they stay until the game does
-/// it, which takes a few minutes of its time.
+/// it: at the next change of any condition, and vitality alone changes every so many minutes of its time.
 fn forget_effects(r: &mut RecordMut<'_>) {
     if (ENCUMBRANCE..=LAST_CONDITION).any(|n| has(&r.view(), n)) {
         return;
@@ -103,7 +103,12 @@ pub fn revive(r: &mut RecordMut<'_>) -> Result<(), FieldError> {
     }
     r.set_alive(true);
     r.set_days_dead(0);
-    fill(r, HITPOINTS)
+    fill(r, HITPOINTS)?;
+    // Only a damaged record has a maximum this low, but nobody lives on 0.
+    if r.view().condition(HITPOINTS).is_some_and(|c| c.current < 1) {
+        r.set_condition_current(HITPOINTS, 1)?;
+    }
+    Ok(())
 }
 
 /// Revives, cures every ailment and fills the bars.
