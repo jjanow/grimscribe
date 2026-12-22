@@ -238,6 +238,8 @@ numbers! {
     id, set_id: u32 = 0x000;
     /// All flag bits. The proven ones have accessors of their own.
     flags, set_flags: u32 = 0x018;
+    /// Weight carried in tenths of a pound. The game works it out again when it loads a save.
+    load, set_load: u16 = 0x026;
     age, set_age: u16 = 0x028;
     race, set_race: u8 = 0x02A;
     /// 2 is female.
@@ -267,6 +269,11 @@ impl<'a> Record<'a> {
     /// `None` unless the slice is exactly [`RECORD_SIZE`] long.
     pub fn new(bytes: &'a [u8]) -> Option<Self> {
         bytes.try_into().ok().map(Self)
+    }
+
+    /// The whole record.
+    pub fn bytes(&self) -> &'a [u8; RECORD_SIZE] {
+        self.0
     }
 
     /// The name up to its ending zero. In the Library an empty name means an empty slot.
@@ -365,7 +372,7 @@ impl<'a> RecordMut<'a> {
         Record(self.0)
     }
 
-    fn put<const N: usize>(&mut self, at: usize, bytes: [u8; N]) {
+    pub(crate) fn put<const N: usize>(&mut self, at: usize, bytes: [u8; N]) {
         self.0[at..at + N].copy_from_slice(&bytes);
     }
 
@@ -379,7 +386,7 @@ impl<'a> RecordMut<'a> {
     }
 
     /// Writes only the bits of `mask` in the byte at `at`.
-    fn put_bits(&mut self, at: usize, mask: u8, bits: u8) {
+    pub(crate) fn put_bits(&mut self, at: usize, mask: u8, bits: u8) {
         self.0[at] = self.0[at] & !mask | bits & mask;
     }
 

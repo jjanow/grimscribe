@@ -249,6 +249,7 @@ pub struct Skill {
     /// 1 martial, 2 physical, 3 mental: what a character record stores for a known skill.
     pub category: u8,
     unlock: [u8; CLASSES + 1],
+    training: [u8; CLASSES + 1],
 }
 
 impl Skill {
@@ -256,6 +257,13 @@ impl Skill {
     pub fn unlock_level(&self, class: u8) -> Option<u8> {
         let level = *self.unlock.get(usize::from(class))?;
         (level != 0).then_some(level)
+    }
+
+    /// Whether the skill gets better by using it, for this class. If not, only points spent at a level-up raise it.
+    pub fn trains(&self, class: u8) -> bool {
+        self.training
+            .get(usize::from(class))
+            .is_some_and(|&points| points != 0)
     }
 }
 
@@ -356,6 +364,7 @@ impl Tables {
                     name: skill_names[id].clone(),
                     category: *record.get(0x07)?,
                     unlock: *record.get(0x08..)?.first_chunk()?,
+                    training: *record.get(0x18..)?.first_chunk()?,
                 })
             })?,
             races: table(RACES, "GPC.DBS", |id| {
@@ -451,4 +460,4 @@ fn class(rules: &[u8], id: usize, name: &str) -> Option<Class> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

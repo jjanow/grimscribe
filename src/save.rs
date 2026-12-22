@@ -142,6 +142,11 @@ impl Save {
         self.problem.is_some()
     }
 
+    /// The file as it is in memory. Length and checksum are only brought up to date by [`Save::to_bytes`].
+    pub fn raw(&self) -> &[u8] {
+        &self.bytes
+    }
+
     /// The bytes to write: the buffer with length and checksum brought up to date, checked like a file being
     /// opened. An unedited save comes out identical. A read-only save is refused.
     pub fn to_bytes(&self) -> Result<Vec<u8>, EditError> {
@@ -305,4 +310,4 @@ fn put<const N: usize>(bytes: &mut [u8], at: usize, value: [u8; N]) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

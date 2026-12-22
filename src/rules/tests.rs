@@ -6,6 +6,14 @@ use crate::paths::{self, Roots};
 use std::io::Cursor;
 use std::path::PathBuf;
 
+/// A class of which only the experience steps matter.
+pub(crate) fn class_with_steps(steps: [i32; STEPS]) -> Class {
+    Class {
+        steps,
+        ..Class::default()
+    }
+}
+
 /// The unencoded parts of a data pack.
 struct Fixture {
     texts: Vec<Vec<String>>,
@@ -78,6 +86,7 @@ impl Fixture {
         let skill = SKILL_START + 49 * SKILL_SIZE;
         rules[skill + 7] = 3;
         put(&mut rules, skill + 8, &[0, 1, 6]);
+        put(&mut rules, skill + 0x18, &[7, 0, 12]);
         for n in 0..STEPS {
             let step = 1000 * (n as i32 + 1);
             put(
@@ -182,6 +191,10 @@ fn class_race_and_skill_rules() {
 
     let skill = &tables.skills[49];
     assert_eq!(skill.category, 3);
+    assert_eq!(
+        [0, 1, 2, 200].map(|class| skill.trains(class)),
+        [true, false, true, false]
+    );
     let levels = [0, 1, 2, 3, 200].map(|class| skill.unlock_level(class));
     assert_eq!(levels, [None, Some(1), Some(6), None, None]);
 }

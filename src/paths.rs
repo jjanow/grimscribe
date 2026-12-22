@@ -602,6 +602,21 @@ pub fn remember_folder(roots: &Roots, dir: &Path) -> io::Result<()> {
     write_settings(&file, settings)
 }
 
+/// Another setting by its name. `None` if it was never stored.
+pub fn setting(roots: &Roots, key: &str) -> Option<Value> {
+    read_settings(&roots.settings_file()?).ok()?.remove(key)
+}
+
+/// Stores a setting and keeps the others, like [`remember_folder`].
+pub fn store_setting(roots: &Roots, key: &str, value: Value) -> io::Result<()> {
+    let file = roots
+        .settings_file()
+        .ok_or_else(|| io::Error::other("this system has no config folder"))?;
+    let mut settings = read_settings(&file)?;
+    settings.insert(key.into(), value);
+    write_settings(&file, settings)
+}
+
 /// The settings; empty if the file is missing or damaged.
 fn read_settings(file: &Path) -> io::Result<Map<String, Value>> {
     match fs::read(file) {

@@ -8,7 +8,7 @@
 //!   savetool game                is the game running?
 //!
 //! Keys: `gold`, `item.SLOT` (id,charges,quantity,flags), and per character `N.name`, `N.xp`, `N.next`, `N.alive`,
-//! `N.attr.A`, `N.attrbonus.A`, `N.skill.S`, `N.skillbonus.S`, `N.cur.C`, `N.max.C`, `N.spell.ID`, `N.worn.PLACE` (N from 0; yes/no as 1/0).
+//! `N.attr.A`, `N.attrbonus.A`, `N.level`, `N.skill.S`, `N.skillcat.S`, `N.skillbonus.S`, `N.cur.C`, `N.max.C`, `N.spell.ID`, `N.worn.PLACE` (N from 0; yes/no as 1/0).
 
 use std::fs;
 use std::path::Path;
@@ -297,6 +297,11 @@ fn apply(save: &mut Save, key: &str, value: &str) -> Res<()> {
         }
         ["attr", n] => r.set_attribute_base(n.parse()?, value.parse()?),
         ["skill", n] => r.set_skill_base(n.parse()?, value.parse()?),
+        ["skillcat", n] => r.set_skill_category(n.parse()?, value.parse()?),
+        ["level"] => {
+            r.set_level(value.parse()?);
+            Ok(())
+        }
         ["worn", n] => r.set_worn(n.parse()?, item(value)?),
         ["attrbonus", n] => r.set_attribute_item_bonus(n.parse()?, value.parse()?),
         ["skillbonus", n] => r.set_skill_item_bonus(n.parse()?, value.parse()?),

@@ -9,12 +9,17 @@ repository = "https://github.com/jjanow/grimscribe"
 [dependencies]
 dirs = "7.0.0"
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "wayland", "x11", "accesskit", "clipboard", "links"] }
+rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"] }
 serde_json = "1.0.154"
 sha2 = "0.11.1"
 sysinfo = { version = "0.40.1", default-features = false, features = ["system"] }
+ureq = { version = "3.5.1", default-features = false, features = ["rustls", "json"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
+
+[dev-dependencies]
+egui_kittest = { version = "0.37.0", default-features = false, features = ["eframe"] }
 
 [profile.release]
 opt-level = 3

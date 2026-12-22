@@ -120,6 +120,11 @@ fn fix_up(b: &mut [u8]) {
     write(b, 0x52, &sum.to_le_bytes());
 }
 
+/// A save with bags, map changes and noise everywhere else, for tests of other modules.
+pub(crate) fn fixture() -> Vec<u8> {
+    Fixture::filled().build()
+}
+
 fn all_fixtures() -> [Vec<u8>; 4] {
     let only_containers = Fixture {
         map: Vec::new(),
