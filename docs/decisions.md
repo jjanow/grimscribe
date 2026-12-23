@@ -32,6 +32,7 @@ Standing rules. Add one only when it changes how later work is done.
 - Every button stays in reach in the smallest window, 900x560; long texts wrap in the last cell of their row.
 
 ## Releases
-- After CI, download every file, unpack it, run the Linux one, and try the update with `GRIMSCRIBE_FAKE_VERSION=0.0.1`.
-- Built by CI from a version tag only, after the user's go, with hand-written notes. Download names never change after
+- After a release, download every file, unpack it, run the Linux one, and try the update with `GRIMSCRIBE_FAKE_VERSION=0.0.1`.
+- Built and published from this PC with `release grimscribe vX.Y.Z` (`~/repos/local-release`; GitHub only builds the macOS app;
+  user, 2026-12-23), after the user's go, with hand-written notes. Download names never change after
   the first release, because the updater looks for them.
